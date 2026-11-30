@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Store, MapPin, Phone, Mail, ExternalLink } from 'lucide-react';
+import { Store, MapPin, Phone, Mail, ExternalLink, ArrowRight } from 'lucide-react';
 import { shopsAPI } from '../../services/api';
 import { Loader, ErrorState, StatusBadge } from '../../components/Common';
 
@@ -30,7 +30,7 @@ const SellerDashboard = () => {
         <div>
           <span className="eyebrow">Seller overview</span>
           <h1>Welcome to your seller dashboard</h1>
-          <p>Manage your shop profile and get ready for marketplace sales.</p>
+          <p>Manage your shop profile, products, orders, and sales performance.</p>
         </div>
         <Link to="/seller/shop" className="btn btn--primary btn--sm"><Store size={16} /> Manage shop</Link>
       </div>
@@ -71,22 +71,28 @@ const SellerDashboard = () => {
         <section className="admin-card">
           <div className="admin-card__head">
             <div>
-              <h3>Next marketplace modules</h3>
-              <p>These sections will be enabled as Phase 4+ modules land.</p>
+              <h3>Seller tools</h3>
+              <p>Manage your catalogue, orders, and performance.</p>
             </div>
           </div>
           <div className="status-breakdown">
             {[
-              ['Products', 'Seller product CRUD, stock, and images'],
-              ['Orders', 'Seller suborders and fulfillment workflow'],
-              ['Analytics', 'Real sales and performance metrics'],
-              ['Reviews', 'Customer reviews and seller responses'],
-            ].map(([title, desc]) => (
-              <div key={title} style={{ padding: '12px 0', borderBottom: '1px solid var(--line)' }}>
-                <strong style={{ display: 'block', fontSize: '.86rem' }}>{title}</strong>
-                <span style={{ color: 'var(--muted)', fontSize: '.8rem' }}>{desc}</span>
-              </div>
+              ['Products', 'Add products, update stock, and manage images', '/seller/products'],
+              ['Orders', 'Review seller orders and fulfillment', '/seller/orders'],
+              ['Analytics', 'See real sales and performance data', '/seller/analytics'],
+            ].map(([title, desc, to]) => (
+              <Link key={title} to={to} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 0', borderBottom: '1px solid var(--line)' }}>
+                <span style={{ flex: 1 }}>
+                  <strong style={{ display: 'block', fontSize: '.86rem' }}>{title}</strong>
+                  <span style={{ color: 'var(--muted)', fontSize: '.8rem' }}>{desc}</span>
+                </span>
+                <ArrowRight size={16} style={{ color: 'var(--primary)' }} />
+              </Link>
             ))}
+            <div style={{ padding: '12px 0' }}>
+              <strong style={{ display: 'block', fontSize: '.86rem' }}>Reviews</strong>
+              <span style={{ color: 'var(--muted)', fontSize: '.8rem' }}>Customer reviews and seller responses — coming soon</span>
+            </div>
           </div>
         </section>
       </div>

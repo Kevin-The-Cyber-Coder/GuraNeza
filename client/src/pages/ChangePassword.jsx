@@ -7,7 +7,7 @@ import { useToast } from '../context/ToastContext';
 import { Breadcrumbs } from '../components/Common';
 
 const ChangePassword = () => {
-  const { user, isAuthenticated, updateUser } = useAuth();
+  const { user, isAuthenticated, updateUser, loginWithToken } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [form, setForm] = useState({ currentPassword: '', password: '', confirmPassword: '' });
@@ -33,7 +33,8 @@ const ChangePassword = () => {
         currentPassword: form.currentPassword,
         password: form.password,
       });
-      updateUser({ ...data.user, mustChangePassword: false });
+      if (data.token) loginWithToken(data.token, data.user);
+      else updateUser(data.user);
       toast('Password updated successfully');
       const isAdmin = user.role === 'admin' || user.role === 'SUPER_ADMIN';
       const isSeller = user.role === 'seller' || user.role === 'SELLER';
@@ -53,15 +54,15 @@ const ChangePassword = () => {
           <div style={{ width: 48, height: 48, borderRadius: 12, background: '#fff7ed', color: '#c2410c', display: 'grid', placeItems: 'center' }}><ShieldCheck size={24} /></div>
           <div>
             <span className="eyebrow">Security required</span>
-            <h2 style={{ marginBottom: 6 }}>Change your temporary password</h2>
-            <p style={{ color: 'var(--muted)', fontSize: '.86rem', lineHeight: 1.7 }}>Your account was approved with temporary credentials. Set a new password before continuing.</p>
+            <h2 style={{ marginBottom: 6 }}>Set your password</h2>
+            <p style={{ color: 'var(--muted)', fontSize: '.86rem', lineHeight: 1.7 }}>Choose a strong password before continuing to your dashboard.</p>
           </div>
         </div>
         <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <label className="field"><span>Current temporary password *</span>
+          <label className="field"><span>Current password *</span>
             <div style={{ position: 'relative' }}>
               <input required type={show ? 'text' : 'password'} value={form.currentPassword} onChange={setField('currentPassword')} style={{ paddingRight: 42 }} />
-              <button type="button" onClick={() => setShow((v) => !v)} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', border: 0, background: 'none', color: 'var(--muted)' }}>{show ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+              <button type="button" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow((v) => !v)} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', border: 0, background: 'none', color: 'var(--muted)' }}>{show ? <EyeOff size={17} /> : <Eye size={17} />}</button>
             </div>
           </label>
           <label className="field"><span>New password *</span><input required type={show ? 'text' : 'password'} value={form.password} onChange={setField('password')} minLength={8} /></label>

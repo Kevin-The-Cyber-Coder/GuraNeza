@@ -121,8 +121,23 @@ const ProductDetail = () => {
             <button className="btn btn--primary btn--lg" onClick={handleAdd} disabled={product.stock <= 0}>
               <ShoppingCart size={19} /> Add to cart
             </button>
-            <button className="btn btn--outline btn--icon-lg" aria-label="Save to wishlist" onClick={() => toast('Saved to your wishlist')}><Heart size={19} /></button>
-            <button className="btn btn--outline btn--icon-lg" aria-label="Share product" onClick={() => { navigator.clipboard?.writeText(window.location.href); toast('Product link copied!'); }}><Share2 size={18} /></button>
+            <button
+              className="btn btn--outline btn--icon-lg"
+              aria-label="Favorites are not enabled yet"
+              title="Favorites will be available when the wishlist API is enabled"
+              disabled
+            >
+              <Heart size={19} />
+            </button>
+            <button className="btn btn--outline btn--icon-lg" aria-label="Share product" onClick={async () => {
+              try {
+                if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+                await navigator.clipboard.writeText(window.location.href);
+                toast('Product link copied!');
+              } catch {
+                toast('Unable to copy the link. Copy it from your browser address bar.', 'error');
+              }
+            }}><Share2 size={18} /></button>
           </div>
 
           <button className="btn btn--gold btn--block" onClick={handleBuyNow} disabled={product.stock <= 0}>Buy it now <ChevronRight size={17} /></button>

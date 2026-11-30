@@ -45,7 +45,7 @@ const CustomerLayout = ({ children }) => {
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
-              <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive ? 'active' : '')}>
+              <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setSidebarOpen(false)}>
                 <Icon size={19} /> {item.label}
               </NavLink>
             );
@@ -54,7 +54,7 @@ const CustomerLayout = ({ children }) => {
 
         <div className="admin-sidebar__section">STOREFRONT</div>
         <nav className="admin-nav">
-          <Link to="/"><ExternalLink size={19} /> View website</Link>
+          <Link to="/" onClick={() => setSidebarOpen(false)}><ExternalLink size={19} /> View website</Link>
         </nav>
 
         <div className="admin-sidebar__bottom">

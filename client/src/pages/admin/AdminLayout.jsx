@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Package, ShoppingCart, Mail, LogOut, Menu, X, ExternalLink, Bell, Search, CheckCheck,
+  LayoutDashboard, Package, ShoppingCart, Mail, LogOut, Menu, X, ExternalLink, Bell, CheckCheck,
   Store, Users, UserCog, Tags, CreditCard, Percent, Wallet, Truck, Ticket, Star, AlertTriangle,
   BarChart3, Megaphone, Shield, FileText, Settings, ShieldCheck,
 } from 'lucide-react';
@@ -64,6 +64,11 @@ const AdminLayout = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const notifRef = useRef(null);
+
+  const initial = user?.name?.trim()?.charAt(0).toUpperCase() || '?';
+  const roleLabel = user?.role
+    ? String(user.role).replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
+    : 'Account';
 
   const loadNotifications = async () => {
     try {
@@ -140,8 +145,8 @@ const AdminLayout = ({ children }) => {
 
         <div className="admin-sidebar__bottom">
           <div className="admin-user-card">
-            <span className="admin-user-card__avatar">{user?.name?.charAt(0).toUpperCase()}</span>
-            <div><strong>{user?.name}</strong><small>Super Admin</small></div>
+            <span className="admin-user-card__avatar">{initial}</span>
+            <div><strong>{user?.name?.trim() || 'Account'}</strong><small>{roleLabel}</small></div>
           </div>
           <button onClick={handleLogout} className="admin-logout"><LogOut size={17} /> Sign out</button>
         </div>
@@ -152,9 +157,8 @@ const AdminLayout = ({ children }) => {
       <div className="admin-main">
         <header className="admin-header">
           <button className="admin-header__menu" onClick={() => setSidebarOpen(true)}><Menu size={21} /></button>
-          <div className="admin-header__title"><strong>GuraNeza Admin</strong><span>Super Admin control center</span></div>
+          <div className="admin-header__title"><strong>GuraNeza Admin</strong><span>{user?.role ? `${roleLabel} control center` : 'Control center'}</span></div>
           <div className="admin-header__actions">
-            <span className="admin-header__search"><Search size={17} /> Search</span>
             <div ref={notifRef} style={{ position: 'relative' }}>
               <button className="admin-header__bell" aria-label="Notifications" onClick={() => { setNotifOpen((v) => !v); if (!notifOpen) loadNotifications(); }} style={{ position: 'relative' }}>
                 <Bell size={19} />
@@ -183,7 +187,7 @@ const AdminLayout = ({ children }) => {
                 </div>
               )}
             </div>
-            <div className="admin-header__avatar">{user?.name?.charAt(0).toUpperCase()}</div>
+            <div className="admin-header__avatar">{initial}</div>
           </div>
         </header>
         <main className="admin-content">{children}</main>
