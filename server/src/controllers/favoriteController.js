@@ -48,29 +48,22 @@ const addFavorite = async (req, res, kind, targetId) => {
   const config = TARGETS[kind];
   const query = { user: req.user._id, kind, target: targetId };
   let created = false;
-  let favorite;
+  let favorite = await Favorite.findOne(query);
 
-  try {
-    const result = await Favorite.findOneAndUpdate(
-      query,
-      {
-        $setOnInsert: {
-          user: req.user._id,
-          kind,
-          target: targetId,
-          product: kind === 'product' ? targetId : null,
-          shop: kind === 'shop' ? targetId : null,
-        },
-      },
-      { upsert: true, new: true, rawResult: true, setDefaultsOnInsert: true }
-    );
-    favorite = result.value;
-    const leo = result.lastErrorObject || {};
-    created = leo.updatedExisting === false || Boolean(leo.upserted);
-  } catch (error) {
-    if (error.code !== 11000) throw error;
-    // Another request inserted the same favourite first: still an idempotent success.
-    favorite = await Favorite.findOne(query);
+  if (!favorite) {
+    try {
+      favorite = await Favorite.create({
+        user: req.user._id,
+        kind,
+        target: targetId,
+        product: kind === 'product' ? targetId : null,
+        shop: kind === 'shop' ? targetId : null,
+      });
+      created = true;
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      favorite = await Favorite.findOne(query);
+    }
   }
 
   if (created) {
