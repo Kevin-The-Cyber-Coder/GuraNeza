@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import path from 'node:path';
 
-import env from './config/env.js';
+import env, { isProd } from './config/env.js';
 import authRoutes from './routes/authRoutes.js';
 import productRoutes from './routes/productRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
@@ -29,19 +29,33 @@ const configuredOrigins = env.CLIENT_URL.split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
 if (env.APP_URL) configuredOrigins.push(env.APP_URL);
-const allowedOrigins = [...new Set([...defaultOrigins, ...configuredOrigins])];
 const isLocalOrigin = (origin) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+// Production only trusts explicitly configured origins: no wildcards, no
+// "any localhost port" rule, and no Origin-less requests.
+const allowedOrigins = [
+  ...new Set([
+    ...(isProd ? [] : defaultOrigins),
+    ...configuredOrigins.filter((origin) => origin !== '*'),
+  ]),
+];
+const corsDenied = () =>
+  Object.assign(new Error('Origin is not allowed by CORS'), {
+    statusCode: 403,
+    status: 403,
+  });
 
 // Middleware
 app.use(securityHeaders);
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
-      if (allowedOrigins.includes('*') || allowedOrigins.includes(origin) || isLocalOrigin(origin)) {
+      if (!origin) {
+        return isProd ? callback(corsDenied()) : callback(null, true);
+      }
+      if (allowedOrigins.includes(origin) || (!isProd && isLocalOrigin(origin))) {
         return callback(null, true);
       }
-      return callback(new Error(`Origin ${origin} is not allowed by CORS`));
+      return callback(corsDenied());
     },
     credentials: true,
   })

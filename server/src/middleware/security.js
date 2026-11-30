@@ -41,3 +41,10 @@ export const formLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 10,
 });
+
+/** Guest order tracking is email+number based, so keep it tighter. */
+export const trackingLimiter = rateLimit({
+  ...base,
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+});

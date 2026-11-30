@@ -1,102 +1,181 @@
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
-import { asyncHandler } from '../middleware/error.js';
+import { asyncHandler, httpError } from '../middleware/error.js';
 import { hasRole, ROLES } from '../config/rbac.js';
+import { withTransaction, supportsTransactions } from '../utils/transaction.js';
+import { generateOrderNumber } from '../utils/reference.js';
+import { recordAudit } from '../services/audit.js';
 
 const VALID_STATUSES = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
+const STATUS_TRANSITIONS = {
+  Pending: ['Processing', 'Cancelled'],
+  Processing: ['Shipped', 'Cancelled'],
+  Shipped: ['Delivered', 'Cancelled'],
+  Delivered: [],
+  Cancelled: [],
+};
 const SHIPPING_FEE = 2000; // 2,000 RWF flat delivery fee inside Kigali
+const MAX_ORDER_NUMBER_ATTEMPTS = 5;
 
-// @desc    Place a new order (works for guests and logged-in users)
-// @route   POST /api/orders
-// @access  Public
-export const createOrder = asyncHandler(async (req, res) => {
-  const { items, customer, shipping, paymentMethod } = req.body;
+const withSession = (query, session) => (session ? query.session(session) : query);
+const saveWithSession = (doc, session) => doc.save(session ? { session } : {});
 
-  if (!Array.isArray(items) || items.length === 0) {
-    return res.status(400).json({ success: false, message: 'Your cart is empty' });
-  }
-  for (const field of ['name', 'email', 'phone']) {
-    if (!customer?.[field]) {
-      return res.status(400).json({ success: false, message: `Customer ${field} is required` });
-    }
-  }
-  if (!shipping?.address) {
-    return res.status(400).json({ success: false, message: 'Delivery address is required' });
-  }
+const isDuplicateOrderNumber = (error) =>
+  error?.code === 11000 &&
+  Boolean(error.keyPattern?.orderNumber || String(error.message || '').includes('orderNumber'));
 
-  // Re-fetch prices from the database so the client cannot tamper with them.
+/** Re-read product data from the database; client-provided prices are ignored. */
+const buildPricedItems = async (items, session) => {
   const orderItems = [];
   let subtotal = 0;
+
   for (const item of items) {
-    const quantity = Number(item.quantity);
-    if (!Number.isInteger(quantity) || quantity < 1) {
-      return res.status(400).json({ success: false, message: 'Item quantities must be positive whole numbers' });
+    const product = await withSession(Product.findById(item.product), session);
+    if (!product) throw httpError(404, 'One of your items no longer exists');
+    if (product.status !== 'published') {
+      throw httpError(400, 'One of your items is not available for purchase');
     }
-    const product = await Product.findById(item.product || item._id);
-    if (!product) return res.status(404).json({ success: false, message: `One of your items no longer exists` });
-    if (product.stock < quantity) {
-      return res.status(400).json({
-        success: false,
-        message: `Only ${product.stock} unit(s) of "${product.name}" are available`,
-      });
-    }
-    const lineTotal = product.price * quantity;
+
+    const lineTotal = product.price * item.quantity;
     subtotal += lineTotal;
     orderItems.push({
       product: product._id,
       name: product.name,
       image: product.images?.[0] || '',
       price: product.price,
-      quantity,
+      quantity: item.quantity,
     });
   }
 
-  const total = subtotal + SHIPPING_FEE;
-  const order = await Order.create({
-    orderNumber: undefined,
-    user: req.user?._id || null,
-    customer: {
-      name: customer.name.trim(),
-      email: customer.email.toLowerCase().trim(),
-      phone: customer.phone.trim(),
-    },
-    shipping: {
-      address: shipping.address.trim(),
-      city: shipping.city || 'Kigali',
-      district: shipping.district || '',
-      country: shipping.country || 'Rwanda',
-      notes: shipping.notes || '',
-    },
-    items: orderItems,
-    pricing: { subtotal, shippingFee: SHIPPING_FEE, discount: 0, total },
-    paymentMethod: paymentMethod || 'cash-on-delivery',
-  });
+  return { orderItems, subtotal };
+};
 
-  // Atomically reduce stock (guarded so two concurrent checkouts cannot oversell).
-  const reserved = [];
+/** Guarded reservation: two concurrent checkouts cannot oversell the same product. */
+const reserveStock = async (orderItems, session) => {
   for (const item of orderItems) {
-    const updated = await Product.findOneAndUpdate(
-      { _id: item.product, stock: { $gte: item.quantity } },
-      { $inc: { stock: -item.quantity, sold: item.quantity } },
-      { new: true }
+    const updated = await withSession(
+      Product.findOneAndUpdate(
+        { _id: item.product, status: 'published', stock: { $gte: item.quantity } },
+        { $inc: { stock: -item.quantity, sold: item.quantity } },
+        { new: true }
+      ),
+      session
     );
     if (!updated) {
-      // Roll back only the items whose stock was actually reserved.
-      await Promise.all(
-        reserved.map((reservedItem) =>
-          Product.findByIdAndUpdate(reservedItem.product, {
-            $inc: { stock: reservedItem.quantity, sold: -reservedItem.quantity },
-          })
-        )
-      );
-      await Order.findByIdAndDelete(order._id);
-      return res.status(400).json({
-        success: false,
-        message: `Sorry, "${item.name}" just went out of stock. Please review your cart.`,
-      });
+      throw httpError(400, `Sorry, "${item.name}" just went out of stock. Please review your cart.`);
     }
-    reserved.push(item);
   }
+};
+
+const restockItems = async (items, session) => {
+  for (const item of items) {
+    await withSession(
+      Product.updateOne(
+        { _id: item.product },
+        { $inc: { stock: item.quantity, sold: -item.quantity } }
+      ),
+      session
+    );
+  }
+};
+
+/** Atomically claims the one-time restock right for an order. */
+const claimRestock = async (order, session) => {
+  const updated = await withSession(
+    Order.findOneAndUpdate(
+      { _id: order._id, stockRestocked: { $ne: true } },
+      { $set: { stockRestocked: true } },
+      { new: true }
+    ),
+    session
+  );
+  return Boolean(updated);
+};
+
+const sellerOwnsAllItems = async (items, sellerId, session) => {
+  const products = await withSession(Product.find({ seller: sellerId }).select('_id'), session);
+  const ids = new Set(products.map((p) => String(p._id)));
+  return items.every((item) => ids.has(String(item.product)));
+};
+
+// @desc    Place a new order (works for guests and logged-in users)
+// @route   POST /api/orders
+// @access  Public
+export const createOrder = asyncHandler(async (req, res) => {
+  const { items, customer, shipping, paymentMethod } = req.body;
+  let priced;
+  let order;
+
+  for (let attempt = 1; attempt <= MAX_ORDER_NUMBER_ATTEMPTS; attempt += 1) {
+    try {
+      order = await withTransaction(async (session) => {
+        priced = await buildPricedItems(items, session);
+        const { orderItems, subtotal } = priced;
+
+        // Reserve first, create second. A shortage aborts the transaction, so
+        // there is no order to roll back afterwards.
+        await reserveStock(orderItems, session);
+
+        const created = await Order.create(
+          [
+            {
+              orderNumber: generateOrderNumber(),
+              user: req.user?._id || null,
+              customer: {
+                name: customer.name,
+                email: customer.email,
+                phone: customer.phone,
+              },
+              shipping: {
+                address: shipping.address,
+                city: shipping.city,
+                district: shipping.district,
+                country: shipping.country,
+                notes: shipping.notes,
+              },
+              items: orderItems,
+              pricing: {
+                subtotal,
+                shippingFee: SHIPPING_FEE,
+                discount: 0,
+                total: subtotal + SHIPPING_FEE,
+              },
+              paymentMethod,
+            },
+          ],
+          session ? { session } : {}
+        );
+        return created[0];
+      });
+      break;
+    } catch (error) {
+      if (isDuplicateOrderNumber(error)) {
+        // Without transactions the reservation is already committed, so undo
+        // it before trying another order number.
+        if (!(await supportsTransactions()) && priced) {
+          await restockItems(priced.orderItems, null);
+        }
+        if (attempt === MAX_ORDER_NUMBER_ATTEMPTS) {
+          throw httpError(409, 'Unable to generate a unique order number. Please try again.');
+        }
+      } else {
+        throw error;
+      }
+    }
+  }
+
+  await recordAudit({
+    req,
+    action: 'order.created',
+    entityType: 'Order',
+    entityId: order._id,
+    metadata: {
+      orderNumber: order.orderNumber,
+      itemCount: order.items.length,
+      total: order.pricing.total,
+      userId: order.user || null,
+    },
+  });
 
   res.status(201).json({
     success: true,
@@ -113,23 +192,40 @@ export const getMyOrders = asyncHandler(async (req, res) => {
   res.json({ success: true, orders });
 });
 
+/** Tracking responses never expose customer details or the full delivery address. */
+const toTrackingOrder = (order) => ({
+  _id: order._id,
+  orderNumber: order.orderNumber,
+  status: order.status,
+  paymentStatus: order.paymentStatus,
+  timeline: order.timeline || [],
+  items: (order.items || []).map((item) => ({
+    name: item.name,
+    quantity: item.quantity,
+    image: item.image,
+  })),
+  createdAt: order.createdAt,
+  shipping: {
+    city: order.shipping?.city,
+    district: order.shipping?.district,
+    country: order.shipping?.country,
+  },
+  pricing: { total: order.pricing?.total },
+});
+
 // @desc    Track an order by order number + email (guest friendly)
 // @route   POST /api/orders/track
 // @access  Public
 export const trackOrder = asyncHandler(async (req, res) => {
-  const { orderNumber, email } = req.body;
-  if (!orderNumber || !email) {
-    return res.status(400).json({ success: false, message: 'Order number and email are required' });
-  }
   const order = await Order.findOne({
-    orderNumber: orderNumber.trim().toUpperCase(),
-    'customer.email': email.toLowerCase().trim(),
+    orderNumber: String(req.body.orderNumber || '').trim().toUpperCase(),
+    'customer.email': String(req.body.email || '').toLowerCase().trim(),
   }).lean();
 
   if (!order) {
     return res.status(404).json({ success: false, message: 'No order found with that number and email' });
   }
-  res.json({ success: true, order });
+  res.json({ success: true, order: toTrackingOrder(order) });
 });
 
 // @desc    Get all orders (admin) with optional status filter
@@ -192,71 +288,97 @@ export const getOrderById = asyncHandler(async (req, res) => {
 
 // @desc    Update the status of an order
 // @route   PUT /api/orders/:id/status
-// @access  Admin, or seller for orders fully owned by them (limited statuses)
+// @access  Admin, or seller for orders fully owned by them
 export const updateOrderStatus = asyncHandler(async (req, res) => {
   const { status, note } = req.body;
   if (!VALID_STATUSES.includes(status)) {
     return res.status(400).json({ success: false, message: 'Invalid order status' });
   }
 
-  const order = await Order.findById(req.params.id);
-  if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
-
   const isAdmin = hasRole(req.user, ROLES.SUPER_ADMIN);
-  if (!isAdmin) {
-    if (!hasRole(req.user, ROLES.SELLER)) {
-      return res.status(403).json({ success: false, message: 'Not authorized to update this order' });
-    }
-    const sellerAllowed = ['Processing', 'Shipped', 'Delivered'];
-    if (!sellerAllowed.includes(status)) {
-      return res.status(403).json({ success: false, message: 'Sellers can only update fulfillment status to Processing, Shipped, or Delivered' });
-    }
-    const sellerProducts = await Product.find({ seller: req.user._id }).select('_id').lean();
-    const ids = new Set(sellerProducts.map((p) => String(p._id)));
-    const ownsAll = order.items.every((it) => ids.has(String(it.product)));
-    if (!ownsAll) {
-      return res.status(403).json({ success: false, message: 'You can only update orders that contain only your products' });
-    }
+  const isSeller = !isAdmin && hasRole(req.user, ROLES.SELLER);
+  if (!isAdmin && !isSeller) {
+    return res.status(403).json({ success: false, message: 'Not authorized to update this order' });
   }
 
-  const previousStatus = order.status;
-  order.status = status;
-  order.timeline.push({ status, note: note || `Status updated to ${status}` });
+  const result = await withTransaction(async (session) => {
+    const order = await withSession(Order.findById(req.params.id), session);
+    if (!order) throw httpError(404, 'Order not found');
 
-  // Restock items when an order is cancelled (admin-only flow).
-  if (status === 'Cancelled' && previousStatus !== 'Cancelled') {
-    await Promise.all(
-      order.items.map((item) =>
-        Product.findByIdAndUpdate(item.product, {
-          $inc: { stock: item.quantity, sold: -item.quantity },
-        })
-      )
-    );
-  }
+    if (isSeller && !(await sellerOwnsAllItems(order.items, req.user._id, session))) {
+      throw httpError(403, 'You can only update orders that contain only your products');
+    }
 
-  await order.save();
-  res.json({ success: true, message: 'Order status updated', order });
+    const previousStatus = order.status;
+    if (!(STATUS_TRANSITIONS[previousStatus] || []).includes(status)) {
+      throw httpError(409, `Cannot change an order from ${previousStatus} to ${status}`);
+    }
+
+    let restocked = false;
+    if (status === 'Cancelled' && previousStatus !== 'Cancelled' && !order.stockRestocked) {
+      if (await claimRestock(order, session)) {
+        await restockItems(order.items, session);
+        restocked = true;
+      }
+      order.stockRestocked = true;
+    }
+
+    order.status = status;
+    order.timeline.push({ status, note: note || `Status updated to ${status}` });
+    await saveWithSession(order, session);
+    return { order, previousStatus, restocked };
+  });
+
+  await recordAudit({
+    req,
+    action: 'order.status_changed',
+    entityType: 'Order',
+    entityId: result.order._id,
+    metadata: {
+      orderNumber: result.order.orderNumber,
+      from: result.previousStatus,
+      to: status,
+      restocked: result.restocked,
+    },
+  });
+
+  res.json({ success: true, message: 'Order status updated', order: result.order });
 });
 
 // @desc    Delete an order (admin)
 // @route   DELETE /api/orders/:id
 // @access  Admin
 export const deleteOrder = asyncHandler(async (req, res) => {
-  const order = await Order.findById(req.params.id);
-  if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+  const order = await withTransaction(async (session) => {
+    const found = await withSession(Order.findById(req.params.id), session);
+    if (!found) throw httpError(404, 'Order not found');
 
-  // Return stock unless the order had already been cancelled (which restocked it).
-  if (order.status !== 'Cancelled') {
-    await Promise.all(
-      order.items.map((item) =>
-        Product.findByIdAndUpdate(item.product, {
-          $inc: { stock: item.quantity, sold: -item.quantity },
-        })
-      )
-    );
-  }
+    // A cancelled order has already been restocked (or predates the flag), so
+    // deleting it must never return stock a second time.
+    let restocked = false;
+    if (found.status !== 'Cancelled' && !found.stockRestocked) {
+      if (await claimRestock(found, session)) {
+        await restockItems(found.items, session);
+        restocked = true;
+      }
+    }
 
-  await order.deleteOne();
+    await withSession(Order.deleteOne({ _id: found._id }), session);
+    return { order: found, restocked };
+  });
+
+  await recordAudit({
+    req,
+    action: 'order.deleted',
+    entityType: 'Order',
+    entityId: order.order._id,
+    metadata: {
+      orderNumber: order.order.orderNumber,
+      status: order.order.status,
+      restocked: order.restocked,
+    },
+  });
+
   res.json({ success: true, message: 'Order deleted' });
 });
 
