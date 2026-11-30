@@ -1,24 +1,27 @@
 import Contact from '../models/Contact.js';
 import { asyncHandler } from '../middleware/error.js';
+import { recordAudit } from '../services/audit.js';
 
 // @desc    Submit a contact message from the website
 // @route   POST /api/contacts
 // @access  Public
 export const createContact = asyncHandler(async (req, res) => {
   const { name, email, phone, subject, message } = req.body;
-  if (!name?.trim() || !email?.trim() || !message?.trim()) {
-    return res.status(400).json({ success: false, message: 'Name, email and message are required' });
-  }
-  if (!/^\S+@\S+\.\S+$/.test(email)) {
-    return res.status(400).json({ success: false, message: 'Please provide a valid email address' });
-  }
 
   const contact = await Contact.create({
-    name: name.trim(),
-    email: email.toLowerCase().trim(),
-    phone: phone || '',
-    subject: subject || 'General enquiry',
-    message: message.trim(),
+    name,
+    email,
+    phone,
+    subject,
+    message,
+  });
+
+  await recordAudit({
+    req,
+    action: 'contact.created',
+    entityType: 'Contact',
+    entityId: contact._id,
+    metadata: { subject: contact.subject, status: contact.status },
   });
 
   res.status(201).json({
@@ -61,11 +64,24 @@ export const updateContact = asyncHandler(async (req, res) => {
 
   if (status) contact.status = status;
   if (reply !== undefined) {
-    contact.reply = reply;
-    if (reply.trim() && contact.status !== 'Closed') contact.status = 'Replied';
+    // Validators coerce this to a string; keep the controller defensive.
+    const replyText = typeof reply === 'string' ? reply.trim() : String(reply ?? '').trim();
+    contact.reply = replyText;
+    if (replyText && contact.status !== 'Closed') contact.status = 'Replied';
     contact.repliedAt = new Date();
   }
   await contact.save();
+
+  if (reply !== undefined) {
+    await recordAudit({
+      req,
+      action: 'contact.replied',
+      entityType: 'Contact',
+      entityId: contact._id,
+      metadata: { status: contact.status, hasReply: Boolean(contact.reply) },
+    });
+  }
+
   res.json({ success: true, message: 'Message updated', contact });
 });
 
@@ -75,5 +91,14 @@ export const updateContact = asyncHandler(async (req, res) => {
 export const deleteContact = asyncHandler(async (req, res) => {
   const contact = await Contact.findByIdAndDelete(req.params.id);
   if (!contact) return res.status(404).json({ success: false, message: 'Message not found' });
+
+  await recordAudit({
+    req,
+    action: 'contact.deleted',
+    entityType: 'Contact',
+    entityId: contact._id,
+    metadata: { status: contact.status },
+  });
+
   res.json({ success: true, message: 'Message deleted' });
 });

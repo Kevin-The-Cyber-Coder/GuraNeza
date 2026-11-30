@@ -29,7 +29,7 @@ npm install
 npm run dev
 `
 
-JWT tokens expire using UTC time (JWT_EXPIRES_IN, default 30d) and are verified with the server-side secret from the environment.
+JWT tokens expire using UTC time (JWT_EXPIRES_IN, default 30d) and are verified with the server-side secret from the environment. See `docs/RBAC.md` for role rules and `docs/SECURITY.md` for local configuration and credential-rotation notes.
 
 ## 💾 Git workflow
 

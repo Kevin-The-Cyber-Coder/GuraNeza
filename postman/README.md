@@ -48,12 +48,9 @@ Base URL: `http://localhost:5000`
 
 **Result: 16/16 executed requests behaved as expected.** No console/network errors.
 
-## Demo credentials used
+## Credentials
 
-| Role | Email | Password |
-|---|---|---|
-| Admin | `admin@guraneza.rw` | `Admin@123` |
-| Customer | `demo@guraneza.rw` | `Demo@123` |
+No credentials are stored in this repository. Fill the `adminEmail` and `adminPassword` variables in the Postman environment with credentials from your own local database. For a fresh local database, run `npm run seed` after setting `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD` in `server/.env`.
 
 ## Requests marked "⚠ WRITES DATA"
 

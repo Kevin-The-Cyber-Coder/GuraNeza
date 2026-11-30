@@ -18,7 +18,7 @@ const schema = z.object({
   APP_URL: z.string().default('http://localhost:5173'),
 
   ADMIN_EMAIL: z.string().regex(emailPattern).default('admin@guraneza.rw'),
-  ADMIN_PASSWORD: z.string().min(6).default('Admin@123'),
+  ADMIN_PASSWORD: z.string().default(''),
   ADMIN_NAME: z.string().min(2).default('GuraNeza Admin'),
 
   RESEND_API_KEY: z.string().default(''),

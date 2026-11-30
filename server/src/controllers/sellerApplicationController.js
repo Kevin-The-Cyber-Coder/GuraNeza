@@ -67,7 +67,7 @@ export const createApplication = asyncHandler(async (req, res) => {
   }
 
   const existingUser = await User.findOne({ email: payload.email }).select('role').lean();
-  if (existingUser && ['seller', 'admin'].includes(existingUser.role)) {
+  if (existingUser && hasRole(existingUser, ROLES.SELLER, ROLES.SUPER_ADMIN)) {
     return res.status(409).json({
       success: false,
       message:
@@ -247,20 +247,20 @@ export const approveApplication = asyncHandler(async (req, res) => {
       throw httpError(409, 'A rejected application cannot be approved. Ask the applicant to reapply.');
     }
 
-    const userQuery = User.findOne({ email: application.email }).select('+password');
+    const userQuery = User.findOne({ email: application.email });
     if (session) userQuery.session(session);
     let user = await userQuery;
 
     if (user && hasRole(user, ROLES.SUPER_ADMIN)) {
       throw httpError(409, 'Administrator accounts cannot be converted into sellers.');
     }
-    if (user && hasRole(user, ROLES.SELLER) && user.isActive) {
-      throw httpError(409, 'This email already belongs to an active seller account.');
+    if (user && hasRole(user, ROLES.SELLER)) {
+      throw httpError(409, 'This email already belongs to a seller account. Please sign in or contact support.');
     }
 
-    const temporaryPassword = `Gz-${crypto.randomBytes(4).toString('hex')}-${crypto.randomBytes(4).toString('hex')}`;
-
     if (!user) {
+      // The password is random and never shared: only the activation link can set a usable one.
+      const unusablePassword = crypto.randomBytes(32).toString('hex');
       const [created] = await User.create(
         [
           {
@@ -268,8 +268,9 @@ export const approveApplication = asyncHandler(async (req, res) => {
             email: application.email,
             phone: application.phone,
             address: application.businessLocation,
-            password: temporaryPassword,
-            role: 'seller',
+            password: unusablePassword,
+            role: ROLES.SELLER,
+            accountStatus: 'pending',
             isActive: false,
             mustChangePassword: true,
           },
@@ -278,10 +279,11 @@ export const approveApplication = asyncHandler(async (req, res) => {
       );
       user = created;
     } else {
-      user.role = 'seller';
+      // Existing accounts keep their password until the activation link is used.
+      user.role = ROLES.SELLER;
+      user.accountStatus = 'pending';
       user.isActive = false;
       user.name = user.name || application.fullName;
-      user.password = temporaryPassword;
       user.mustChangePassword = true;
       await save(user, session);
     }
@@ -300,7 +302,7 @@ export const approveApplication = asyncHandler(async (req, res) => {
     application.user = user._id;
     await save(application, session);
 
-    return { application, user, invitation, rawToken, expiresAt, temporaryPassword };
+    return { application, user, invitation, rawToken, expiresAt };
   });
 
   const activationUrl = buildActivationUrl(result.rawToken);
@@ -327,20 +329,14 @@ export const approveApplication = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     message: emailResult.sent
-      ? 'Application approved. Activation email sent and temporary credentials generated.'
-      : 'Application approved. Activation email could not be sent, but temporary credentials were generated.',
+      ? 'Application approved. Activation email sent.'
+      : 'Application approved. Activation email could not be sent.',
     application: serializeApplication(result.application),
     emailSent: emailResult.sent,
     emailError: emailResult.sent ? undefined : emailResult.error,
     expiresAt: result.expiresAt,
     // Development convenience only. Production never exposes the raw token.
     activationUrl: isProd ? undefined : activationUrl,
-    // Shown once to the approving admin. Never emailed.
-    temporaryPassword: result.temporaryPassword,
-    temporaryCredentials: {
-      email: result.user.email,
-      password: result.temporaryPassword,
-    },
   });
 });
 

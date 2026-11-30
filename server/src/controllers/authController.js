@@ -3,6 +3,7 @@ import { generateToken } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/error.js';
 import { validatePasswordStrength } from '../utils/password.js';
 import { hasRole, ROLES } from '../config/rbac.js';
+import { recordAudit } from '../services/audit.js';
 
 const sanitize = (user) => ({
   _id: user._id,
@@ -51,7 +52,7 @@ export const register = asyncHandler(async (req, res) => {
   res.status(201).json({
     success: true,
     message: `Welcome to GuraNeza, ${user.name}!`,
-    token: generateToken(user._id),
+    token: generateToken(user._id, user.tokenVersion),
     user: sanitize(user),
   });
 });
@@ -64,33 +65,56 @@ export const login = asyncHandler(async (req, res) => {
   if (!email || !password) {
     return res.status(400).json({ success: false, message: 'Please provide both email and password' });
   }
+  const normalizedEmail = email.toLowerCase().trim();
 
   // password is select:false on the model, so explicitly request it here.
-  const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+password');
+  const user = await User.findOne({ email: normalizedEmail }).select('+password');
   if (!user || !(await user.matchPassword(password))) {
+    await recordAudit({
+      req,
+      action: 'auth.login',
+      entityType: 'User',
+      metadata: { email: normalizedEmail },
+      outcome: 'failure',
+    });
     return res.status(401).json({ success: false, message: 'Invalid email or password' });
   }
-  if (!user.isActive) {
-    const canUseTemporaryPassword = hasRole(user, ROLES.SELLER) && user.mustChangePassword;
-    if (!canUseTemporaryPassword) {
-      return res.status(403).json({
-        success: false,
-        message: hasRole(user, ROLES.SELLER)
-          ? 'Your seller account is not active yet. Please use the activation link or temporary credentials provided by GuraNeza.'
-          : 'This account has been disabled',
-      });
-    }
-    user.isActive = true;
-    user.accountStatus = 'active';
-    await user.save();
+
+  // Activation is only possible through the single-use seller invitation link.
+  if (!user.isActive || ['pending', 'suspended', 'disabled'].includes(user.accountStatus)) {
+    const seller = hasRole(user, ROLES.SELLER);
+    await recordAudit({
+      req,
+      actor: user._id,
+      action: 'auth.login',
+      entityType: 'User',
+      entityId: user._id,
+      metadata: { email: user.email, reason: seller ? 'inactive_seller' : 'account_disabled' },
+      outcome: 'denied',
+    });
+    return res.status(403).json({
+      success: false,
+      message: seller
+        ? 'Your seller account is not active yet. Please use the activation link provided by GuraNeza.'
+        : 'This account has been disabled',
+    });
   }
 
   await User.findByIdAndUpdate(user._id, { lastLogin: new Date() });
 
+  await recordAudit({
+    req,
+    actor: user._id,
+    action: 'auth.login',
+    entityType: 'User',
+    entityId: user._id,
+    metadata: { email: user.email },
+  });
+
   res.json({
     success: true,
-    message: user.mustChangePassword ? 'Please change your temporary password to continue.' : `Welcome back, ${user.name}!`,
-    token: generateToken(user._id),
+    message: user.mustChangePassword ? 'Please set a new password to continue.' : `Welcome back, ${user.name}!`,
+    token: generateToken(user._id, user.tokenVersion),
     user: sanitize(user),
   });
 });
@@ -100,6 +124,24 @@ export const login = asyncHandler(async (req, res) => {
 // @access  Private
 export const getMe = asyncHandler(async (req, res) => {
   res.json({ success: true, user: sanitize(req.user) });
+});
+
+// @desc    Revoke all tokens issued to the authenticated user
+// @route   POST /api/auth/logout
+// @access  Private (also allowed while a password change is required)
+export const logout = asyncHandler(async (req, res) => {
+  await User.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } });
+
+  await recordAudit({
+    req,
+    actor: req.user._id,
+    action: 'auth.logout',
+    entityType: 'User',
+    entityId: req.user._id,
+    metadata: { email: req.user.email },
+  });
+
+  res.json({ success: true, message: 'Logged out successfully' });
 });
 
 // @desc    Update the authenticated user's profile (optionally change password)
@@ -125,6 +167,15 @@ export const updateProfile = asyncHandler(async (req, res) => {
     user.mustChangePassword = false;
   }
 
+  const passwordChanged = Boolean(password);
   await user.save();
-  res.json({ success: true, message: 'Profile updated successfully', user: sanitize(user) });
+
+  res.json({
+    success: true,
+    message: 'Profile updated successfully',
+    // A password change revokes the old token; issue a fresh one so the user
+    // can continue without being silently signed out.
+    token: passwordChanged ? generateToken(user._id, user.tokenVersion) : undefined,
+    user: sanitize(user),
+  });
 });

@@ -56,14 +56,20 @@ const errorHandler = (err, _req, res, _next) => {
         : 'Invalid file upload';
   }
 
-  if (code >= 500 && !isProd) console.error('[Error]', err);
+  if (code >= 500) {
+    if (isProd) {
+      // Never leak internal error text or stack traces to API clients.
+      message = 'Something went wrong. Please try again later.';
+    } else {
+      console.error('[Error]', err);
+    }
+  }
 
   const body = {
     success: false,
     message,
     ...(errors ? { errors } : {}),
   };
-  if (!isProd && err.stack) body.stack = err.stack;
 
   res.status(code).json(body);
 };

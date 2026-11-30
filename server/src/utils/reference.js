@@ -10,4 +10,18 @@ export const generateReference = (prefix = 'SA') => {
   return `${prefix}-${date}-${random}`;
 };
 
+/**
+ * Human-friendly order number: GN-YYYYMMDD-NNNNNN (one million combinations
+ * per day, generated with crypto.randomInt instead of Math.random).
+ */
+export const generateOrderNumber = (date = new Date()) => {
+  const stamp = [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('');
+  const random = crypto.randomInt(100000, 1000000);
+  return `GN-${stamp}-${random}`;
+};
+
 export default generateReference;

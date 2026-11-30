@@ -17,11 +17,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - Admin/seller/customer navigation expanded to match RBAC module structure.
 - Local development defaults set to localhost API/client configuration.
+- Removed fake newsletter, testimonial, social, contact, wishlist, search, discount and stat-link controls; unavailable modules now show honest states.
+- Local seed command is idempotent and no longer clears existing data.
 
 ### Security
 - Backend-enforced role authorization, ownership checks, and account-status validation.
 - Audit logging for critical admin status changes and sensitive actions.
 - Sellers can only access their own order data; mixed-order details are filtered to seller-owned items.
+- Public product listings only expose published products; product writes use validated allowlists.
+- Seller onboarding no longer returns temporary passwords or allows self-activation at login.
+- Server-side logout invalidates tokens; JWTs carry a token version checked on every request.
+- Checkout validates carts, rejects unpublished products, reserves stock atomically, and enforces order status transitions.
+- Uploaded images are signature-checked and may only be removed from their owning product folder.
+- Contact forms are validated and rate-limited; production errors no longer leak internal messages or stacks.
+- Removed local QA artifacts containing session data; documented manual credential rotation in `docs/SECURITY.md`.
 
 ## [0.1.0] - 2026
 

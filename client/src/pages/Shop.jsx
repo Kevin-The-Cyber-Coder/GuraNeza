@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { SlidersHorizontal, Search, X, Grid2X2, LayoutGrid, ChevronLeft, ChevronRight } from 'lucide-react';
+import { SlidersHorizontal, Search, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { productsAPI } from '../services/api';
 import ProductCard from '../components/ProductCard';
 import { Breadcrumbs, EmptyState, ErrorState, Loader } from '../components/Common';
@@ -146,10 +146,6 @@ const Shop = () => {
                   <option value="name">Name A–Z</option>
                 </select>
               </label>
-              <div className="view-toggle">
-                <button className="active" aria-label="Grid view"><Grid2X2 size={17} /></button>
-                <button aria-label="List view"><LayoutGrid size={17} /></button>
-              </div>
             </div>
           </div>
 
@@ -167,7 +163,7 @@ const Shop = () => {
           ) : error ? (
             <ErrorState message={error} onRetry={() => updateParams({ page })} />
           ) : products.length === 0 ? (
-            <EmptyState title="No products found" message="Try adjusting your filters or search terms." action="Clear filters" to="/shop" />
+            <EmptyState title="No products found" message="Try adjusting your filters or search terms." action="Clear filters" onClick={clearFilters} />
           ) : (
             <>
               <div className="product-grid product-grid--shop">

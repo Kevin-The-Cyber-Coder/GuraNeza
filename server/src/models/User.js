@@ -83,6 +83,10 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
     lastLogin: {
       type: Date,
     },
@@ -96,9 +100,9 @@ userSchema.pre('save', async function (next) {
   if (this.isModified('role')) {
     this.role = normalizeRole(this.role);
   }
-  // Keep legacy isActive in sync with accountStatus.
+  // Keep legacy isActive in sync with accountStatus. Pending accounts are not active.
   if (this.isModified('accountStatus')) {
-    this.isActive = this.accountStatus === 'active' || this.accountStatus === 'pending';
+    this.isActive = this.accountStatus === 'active';
   }
   if (this.isModified('isActive') && !this.isModified('accountStatus')) {
     this.accountStatus = this.isActive ? 'active' : 'disabled';
@@ -107,6 +111,9 @@ userSchema.pre('save', async function (next) {
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
   this.passwordChangedAt = new Date();
+  // Changing a password revokes every token issued before the change.
+  // The initial password on a new document is not a change, so it keeps version 0.
+  if (!this.isNew) this.tokenVersion = (this.tokenVersion || 0) + 1;
   next();
 });
 
@@ -135,7 +142,7 @@ userSchema.methods.isCustomer = function () {
 };
 
 userSchema.methods.isSuspended = function () {
-  return this.accountStatus === 'suspended' || this.accountStatus === 'disabled' || this.isActive === false;
+  return ['suspended', 'disabled', 'pending'].includes(this.accountStatus) || this.isActive === false;
 };
 
 // Never expose the password hash or internal bookkeeping in JSON responses.
@@ -143,6 +150,7 @@ userSchema.set('toJSON', {
   transform: (_doc, ret) => {
     delete ret.password;
     delete ret.passwordChangedAt;
+    delete ret.tokenVersion;
     delete ret.__v;
     return ret;
   },
