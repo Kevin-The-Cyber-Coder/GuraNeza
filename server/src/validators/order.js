@@ -48,6 +48,7 @@ export const orderSchema = z
     paymentMethod: z
       .enum(['cash-on-delivery', 'mobile-money', 'bank-transfer'])
       .default('cash-on-delivery'),
+    promoCode: z.string().trim().min(2).max(40).optional(),
   })
   .refine((data) => new Set(data.items.map((item) => item.product)).size === data.items.length, {
     message: 'Duplicate products are not allowed in an order',

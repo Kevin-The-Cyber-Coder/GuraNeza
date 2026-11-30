@@ -123,6 +123,14 @@ export const redeemPromoCode = async ({ promotion, user, order, discount, sessio
     );
     redemption = created[0];
   } catch (error) {
+    // Standalone MongoDB has no transaction, so undo the usage increment if
+    // the redemption record could not be written after the increment.
+    if (!session) {
+      await Promotion.updateOne(
+        { _id: promoId, usedCount: { $gt: 0 } },
+        { $inc: { usedCount: -1 } }
+      );
+    }
     if (isDuplicateKey(error)) {
       throw httpError(409, 'This promotion has already been redeemed for this order');
     }
