@@ -55,6 +55,44 @@ export const migrations = [
       await users.updateMany({ tokenVersion: { $exists: false } }, { $set: { tokenVersion: 0 } });
     },
   },
+  {
+    id: '20261130-004-derived-product-ratings',
+    description: 'Make approved reviews the source of truth for product rating fields',
+    async up({ db }) {
+      const stats = await db
+        .collection('reviews')
+        .aggregate([
+          { $match: { status: 'approved' } },
+          {
+            $group: {
+              _id: '$product',
+              numReviews: { $sum: 1 },
+              rating: { $avg: '$rating' },
+            },
+          },
+        ])
+        .toArray();
+
+      const byProduct = new Map(
+        stats.map((entry) => [
+          String(entry._id),
+          {
+            numReviews: entry.numReviews,
+            rating: Math.round((entry.rating || 0) * 10) / 10,
+          },
+        ])
+      );
+
+      const products = await db.collection('products').find({}, { projection: { _id: 1 } }).toArray();
+      for (const product of products) {
+        const derived = byProduct.get(String(product._id)) || { numReviews: 0, rating: 0 };
+        await db.collection('products').updateOne(
+          { _id: product._id },
+          { $set: { numReviews: derived.numReviews, rating: derived.rating } }
+        );
+      }
+    },
+  },
 ];
 
 export default migrations;

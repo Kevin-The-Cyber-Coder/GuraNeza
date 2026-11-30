@@ -3,9 +3,13 @@ import { protect, sellerOnly } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { uploadSingleImage } from '../middleware/upload.js';
 import { updateShopSchema } from '../validators/shop.js';
-import { getMyShop, updateMyShop, uploadLogo, uploadCover, getMyShopAnalytics, getMyShopCustomers } from '../controllers/shopController.js';
+import { getPublicShopById, getPublicShopBySlug, getMyShop, updateMyShop, uploadLogo, uploadCover, getMyShopAnalytics, getMyShopCustomers } from '../controllers/shopController.js';
 
 const router = Router();
+
+// Public storefront routes must be declared before the protected router.use.
+router.get('/slug/:slug', getPublicShopBySlug);
+router.get('/public/:id', getPublicShopById);
 
 router.use(protect, sellerOnly);
 router.get('/me', getMyShop);
