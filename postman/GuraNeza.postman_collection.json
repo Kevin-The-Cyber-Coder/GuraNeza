@@ -79,10 +79,10 @@
               }
             ],
             "url": "{{baseUrl}}/api/auth/login",
-            "description": "Demo admin: admin@guraneza.rw / Admin@123. Stores JWT in the token variable.",
+            "description": "Sign in with the admin credentials stored in the adminEmail and adminPassword environment variables. Stores the JWT in the token variable.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@guraneza.rw\",\n  \"password\": \"Admin@123\"\n}",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
