@@ -86,7 +86,7 @@ describe('product security regression', () => {
     expect(created.status).toBe('published');
     expect(created.featured).toBe(false);
     expect(created.sold).toBe(0);
-    expect(created.rating).toBe(4.5);
+    expect(created.rating).toBe(0);
     expect(created.numReviews).toBe(0);
     expect(created.slug).not.toBe('hacked-slug');
     expect(String(created.seller)).toBe(String(seller.user._id));
@@ -113,7 +113,7 @@ describe('product security regression', () => {
     expect(updated.status).toBe('published');
     expect(updated.featured).toBe(false);
     expect(updated.sold).toBe(0);
-    expect(updated.rating).toBe(4.5);
+    expect(updated.rating).toBe(0);
     expect(updated.numReviews).toBe(0);
     expect(String(updated.seller)).toBe(String(seller.user._id));
     expect(String(updated.shop)).toBe(String(seller.shop._id));

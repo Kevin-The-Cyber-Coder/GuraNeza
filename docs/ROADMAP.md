@@ -2,7 +2,7 @@
 
 This roadmap tracks the marketplace upgrade from the RBAC foundation. Each phase uses its own branch and pull request. No fake data or nonfunctional controls are introduced.
 
-## Phase 1 — Foundation security (in progress)
+## Phase 1 — Foundation security (complete, PR #14)
 
 - Validate and allowlist product/order/contact writes.
 - Keep unpublished products out of public endpoints.
@@ -12,7 +12,7 @@ This roadmap tracks the marketplace upgrade from the RBAC foundation. Each phase
 - Harden uploads, CORS, rate limits and production error responses.
 - Replace fake UI controls and add accessibility basics.
 
-## Phase 2 — Additive commerce modules
+## Phase 2 — Additive commerce modules (in progress)
 
 New collections are additive; existing data is never rewritten or deleted.
 

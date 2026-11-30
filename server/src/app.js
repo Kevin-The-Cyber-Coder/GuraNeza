@@ -13,6 +13,16 @@ import sellerInvitationRoutes from './routes/sellerInvitationRoutes.js';
 import shopRoutes from './routes/shopRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import reviewRoutes from './routes/reviewRoutes.js';
+import favoriteRoutes from './routes/favoriteRoutes.js';
+import addressRoutes from './routes/addressRoutes.js';
+import notificationPreferenceRoutes from './routes/notificationPreferenceRoutes.js';
+import supportTicketRoutes from './routes/supportTicketRoutes.js';
+import announcementRoutes from './routes/announcementRoutes.js';
+import subscriptionRoutes from './routes/subscriptionRoutes.js';
+import paymentRoutes from './routes/paymentRoutes.js';
+import deliveryRoutes from './routes/deliveryRoutes.js';
+import promotionRoutes from './routes/promotionRoutes.js';
 import errorHandler from './middleware/error.js';
 import { apiLimiter, securityHeaders } from './middleware/security.js';
 
@@ -86,6 +96,16 @@ app.use('/api/seller-applications', sellerApplicationRoutes);
 app.use('/api/seller-invitations', sellerInvitationRoutes);
 app.use('/api/shops', shopRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/reviews', reviewRoutes);
+app.use('/api/favorites', favoriteRoutes);
+app.use('/api/addresses', addressRoutes);
+app.use('/api/notification-preferences', notificationPreferenceRoutes);
+app.use('/api/support/tickets', supportTicketRoutes);
+app.use('/api/announcements', announcementRoutes);
+app.use('/api/subscriptions', subscriptionRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/delivery', deliveryRoutes);
+app.use('/api/promotions', promotionRoutes);
 app.use('/api/admin', adminRoutes);
 
 // 404 handler

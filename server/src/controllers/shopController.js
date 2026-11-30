@@ -1,6 +1,7 @@
 import Shop from '../models/Shop.js';
 import Product from '../models/Product.js';
 import Order from '../models/Order.js';
+import User from '../models/User.js';
 import { asyncHandler } from '../middleware/error.js';
 import { ensureShopForSeller } from '../services/shops.js';
 import { saveImage, removeImage } from '../services/storage.js';
@@ -17,6 +18,39 @@ const uniqueSlug = async (base, excludeId) => {
   }
   return slug;
 };
+
+const loadPublicShop = async (filter) => {
+  const shop = await Shop.findOne({ ...filter, status: 'active' }).lean();
+  if (!shop) throw httpError(404, 'Shop not found');
+
+  const owner = await User.findOne({ _id: shop.owner, isActive: true, accountStatus: 'active' })
+    .select('_id')
+    .lean();
+  if (!owner) throw httpError(404, 'Shop not found');
+
+  const products = await Product.find({ shop: shop._id, status: 'published' })
+    .sort({ createdAt: -1 })
+    .limit(24)
+    .lean();
+
+  return { shop, products };
+};
+
+// @desc    Get a public storefront by shop id
+// @route   GET /api/shops/public/:id
+// @access  Public
+export const getPublicShopById = asyncHandler(async (req, res) => {
+  const data = await loadPublicShop({ _id: req.params.id });
+  res.json({ success: true, ...data });
+});
+
+// @desc    Get a public storefront by shop slug
+// @route   GET /api/shops/slug/:slug
+// @access  Public
+export const getPublicShopBySlug = asyncHandler(async (req, res) => {
+  const data = await loadPublicShop({ slug: req.params.slug.toLowerCase() });
+  res.json({ success: true, ...data });
+});
 
 export const getMyShop = asyncHandler(async (req, res) => {
   const shop = await ensureShopForSeller(req.user);

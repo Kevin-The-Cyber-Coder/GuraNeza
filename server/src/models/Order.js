@@ -64,6 +64,13 @@ const orderSchema = new mongoose.Schema(
       enum: ['cash-on-delivery', 'mobile-money', 'bank-transfer'],
       default: 'cash-on-delivery',
     },
+    // Only set when a server-validated promotion was redeemed at checkout.
+    promoCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: '',
+    },
     paymentStatus: {
       type: String,
       enum: ['pending', 'paid', 'failed'],

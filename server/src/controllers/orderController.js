@@ -5,6 +5,7 @@ import { hasRole, ROLES } from '../config/rbac.js';
 import { withTransaction, supportsTransactions } from '../utils/transaction.js';
 import { generateOrderNumber } from '../utils/reference.js';
 import { recordAudit } from '../services/audit.js';
+import { validatePromoCode, redeemPromoCode } from '../services/promotions.js';
 
 const VALID_STATUSES = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
 const STATUS_TRANSITIONS = {
@@ -102,15 +103,31 @@ const sellerOwnsAllItems = async (items, sellerId, session) => {
 // @route   POST /api/orders
 // @access  Public
 export const createOrder = asyncHandler(async (req, res) => {
-  const { items, customer, shipping, paymentMethod } = req.body;
+  const { items, customer, shipping, paymentMethod, promoCode } = req.body;
   let priced;
   let order;
+  let appliedPromo = null;
 
   for (let attempt = 1; attempt <= MAX_ORDER_NUMBER_ATTEMPTS; attempt += 1) {
     try {
       order = await withTransaction(async (session) => {
         priced = await buildPricedItems(items, session);
         const { orderItems, subtotal } = priced;
+
+        let discount = 0;
+        let normalizedPromoCode = '';
+        let promo = null;
+        if (promoCode) {
+          const validated = await validatePromoCode({
+            code: promoCode,
+            subtotal,
+            items: orderItems,
+            session,
+          });
+          promo = validated.promotion;
+          discount = validated.discount;
+          normalizedPromoCode = String(promo.code || promoCode).trim().toUpperCase();
+        }
 
         // Reserve first, create second. A shortage aborts the transaction, so
         // there is no order to roll back afterwards.
@@ -134,18 +151,41 @@ export const createOrder = asyncHandler(async (req, res) => {
                 notes: shipping.notes,
               },
               items: orderItems,
+              promoCode: normalizedPromoCode,
               pricing: {
                 subtotal,
                 shippingFee: SHIPPING_FEE,
-                discount: 0,
-                total: subtotal + SHIPPING_FEE,
+                discount,
+                total: Math.max(0, subtotal + SHIPPING_FEE - discount),
               },
               paymentMethod,
             },
           ],
           session ? { session } : {}
         );
-        return created[0];
+
+        const createdOrder = created[0];
+        if (promo) {
+          try {
+            await redeemPromoCode({
+              promotion: promo,
+              user: req.user?._id || null,
+              order: createdOrder._id,
+              discount,
+              session,
+            });
+            appliedPromo = { code: normalizedPromoCode, discount };
+          } catch (error) {
+            // In non-transaction mode, undo order side effects before rethrowing.
+            if (!(await supportsTransactions())) {
+              await Order.deleteOne({ _id: createdOrder._id });
+              await restockItems(orderItems, null);
+            }
+            throw error;
+          }
+        }
+
+        return createdOrder;
       });
       break;
     } catch (error) {
