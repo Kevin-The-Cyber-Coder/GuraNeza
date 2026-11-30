@@ -65,7 +65,8 @@ const addFavorite = async (req, res, kind, targetId) => {
       { upsert: true, new: true, rawResult: true, setDefaultsOnInsert: true }
     );
     favorite = result.value;
-    created = !result.lastErrorObject?.updatedExisting;
+    const leo = result.lastErrorObject || {};
+    created = leo.updatedExisting === false || Boolean(leo.upserted);
   } catch (error) {
     if (error.code !== 11000) throw error;
     // Another request inserted the same favourite first: still an idempotent success.
