@@ -23,6 +23,10 @@ import subscriptionRoutes from './routes/subscriptionRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import deliveryRoutes from './routes/deliveryRoutes.js';
 import promotionRoutes from './routes/promotionRoutes.js';
+import commissionRoutes from './routes/commissionRoutes.js';
+import payoutRoutes from './routes/payoutRoutes.js';
+import disputeRoutes from './routes/disputeRoutes.js';
+import advertisementRoutes from './routes/advertisementRoutes.js';
 import errorHandler from './middleware/error.js';
 import { apiLimiter, securityHeaders } from './middleware/security.js';
 
@@ -106,6 +110,10 @@ app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/delivery', deliveryRoutes);
 app.use('/api/promotions', promotionRoutes);
+app.use('/api/commissions', commissionRoutes);
+app.use('/api/payouts', payoutRoutes);
+app.use('/api/disputes', disputeRoutes);
+app.use('/api/advertisements', advertisementRoutes);
 app.use('/api/admin', adminRoutes);
 
 // 404 handler
