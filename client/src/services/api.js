@@ -307,4 +307,35 @@ export const promotionsAPI = {
   validate: (data) => api.post('/promotions/validate', data),
 };
 
+export const commissionsAPI = {
+  list: () => api.get('/commissions'),
+  create: (data) => api.post('/commissions', data),
+  update: (id, data) => api.put(`/commissions/${id}`, data),
+  remove: (id) => api.delete(`/commissions/${id}`),
+};
+
+export const payoutsAPI = {
+  earnings: () => api.get('/payouts/earnings/me'),
+  mine: () => api.get('/payouts/mine'),
+  request: (data) => api.post('/payouts', data),
+  all: (params = {}) => api.get(`/payouts${toQuery(params)}`),
+  updateStatus: (id, data) => api.patch(`/payouts/${id}/status`, data),
+};
+
+export const disputesAPI = {
+  create: (data) => api.post('/disputes', data),
+  mine: () => api.get('/disputes/mine'),
+  get: (id) => api.get(`/disputes/${id}`),
+  message: (id, message) => api.post(`/disputes/${id}/messages`, { message }),
+  updateStatus: (id, data) => api.patch(`/disputes/${id}/status`, data),
+};
+
+export const advertisementsAPI = {
+  public: (params = {}) => api.get(`/advertisements${toQuery(params)}`),
+  admin: () => api.get('/advertisements/admin'),
+  create: (data) => api.post('/advertisements', data),
+  update: (id, data) => api.put(`/advertisements/${id}`, data),
+  remove: (id) => api.delete(`/advertisements/${id}`),
+};
+
 export default api;
