@@ -1,14 +1,45 @@
 import Product from '../models/Product.js';
 import Order from '../models/Order.js';
 import { asyncHandler } from '../middleware/error.js';
-import { httpError } from '../utils/text.js';
+import { escapeRegex, httpError } from '../utils/text.js';
 import { ensureShopForSeller } from '../services/shops.js';
 import { saveImage, removeImage } from '../services/storage.js';
 import { recordAudit } from '../services/audit.js';
 import { hasRole, ROLES } from '../config/rbac.js';
 
-// Escape user-supplied text before using it in a MongoDB regex.
-const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const PRODUCT_FIELDS = [
+  'name',
+  'description',
+  'shortDescription',
+  'price',
+  'oldPrice',
+  'category',
+  'brand',
+  'images',
+  'stock',
+  'tags',
+  'featured',
+  'status',
+];
+
+// Only ever copy explicitly allowed fields; never spread request bodies.
+const pickProductFields = (source = {}) => {
+  const payload = {};
+  for (const field of PRODUCT_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(source, field)) payload[field] = source[field];
+  }
+  return payload;
+};
+
+const applySellerProductRules = (payload, { isCreate = false } = {}) => {
+  if (Object.prototype.hasOwnProperty.call(payload, 'featured')) delete payload.featured;
+  if (Object.prototype.hasOwnProperty.call(payload, 'status')) {
+    payload.status = payload.status === 'draft' ? 'draft' : 'published';
+  } else if (isCreate) {
+    payload.status = 'published';
+  }
+  return payload;
+};
 
 const buildQuery = (q) => {
   const query = {};
@@ -26,7 +57,6 @@ const buildQuery = (q) => {
   if (q.brand) query.brand = q.brand;
   if (q.shop) query.shop = q.shop;
   if (q.seller) query.seller = q.seller;
-  if (q.status) query.status = q.status;
   if (q.minPrice || q.maxPrice) {
     query.price = {};
     if (q.minPrice) query.price.$gte = Number(q.minPrice);
@@ -50,7 +80,8 @@ export const getProducts = asyncHandler(async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   const limit = Math.min(60, Number(req.query.limit) || 12);
   const query = buildQuery(req.query);
-  if (!query.status) query.status = 'published';
+  // Public catalogue is always published, regardless of client-supplied filters.
+  query.status = 'published';
 
   const sortMap = {
     newest: { createdAt: -1 },
@@ -118,7 +149,7 @@ export const getMyProducts = asyncHandler(async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   const limit = Math.min(60, Number(req.query.limit) || 20);
   const query = buildQuery(req.query);
-  delete query.status; // allow all statuses for owner, unless explicitly filtered
+  // Owners may filter their own products by status.
   if (req.query.status) query.status = req.query.status;
 
   if (hasRole(req.user, ROLES.SELLER)) {
@@ -149,20 +180,13 @@ export const getMyProducts = asyncHandler(async (req, res) => {
 });
 
 export const createProduct = asyncHandler(async (req, res) => {
-  const payload = { ...req.body };
-  delete payload._id;
-  delete payload.createdAt;
-  delete payload.updatedAt;
-  delete payload.slug;
-  delete payload.sold;
-  delete payload.rating;
-  delete payload.numReviews;
+  const payload = pickProductFields(req.body);
 
   if (hasRole(req.user, ROLES.SELLER)) {
     const shop = await ensureShopForSeller(req.user);
     payload.seller = req.user._id;
     payload.shop = shop._id;
-    payload.status = payload.status === 'draft' ? 'draft' : 'published';
+    applySellerProductRules(payload, { isCreate: true });
   }
 
   const product = await Product.create(payload);
@@ -184,9 +208,9 @@ export const updateProduct = asyncHandler(async (req, res) => {
   if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
   assertCanManageProduct(req, product);
 
-  const { _id: _id, slug: _slug, createdAt: _createdAt, updatedAt: _updatedAt, seller: _seller, shop: _shop, sold: _sold, rating: _rating, numReviews: _numReviews, ...updates } = req.body;
+  const updates = pickProductFields(req.body);
   if (hasRole(req.user, ROLES.SELLER)) {
-    delete updates.featured; // only admin can feature
+    applySellerProductRules(updates); // only admins may archive or feature
   }
   Object.assign(product, updates);
   await product.save();
@@ -242,9 +266,22 @@ export const removeProductImage = asyncHandler(async (req, res) => {
   assertCanManageProduct(req, product);
   const { imageUrl } = req.body;
   if (!imageUrl) throw httpError(400, 'imageUrl is required');
-  product.images = (product.images || []).filter((img) => img !== imageUrl);
-  await product.save();
-  await removeImage(imageUrl);
+
+  const images = product.images || [];
+  if (images.includes(imageUrl)) {
+    // Only delete a file if it was referenced by this product and lives in this product's folder.
+    await removeImage(imageUrl, { allowedPrefix: `/uploads/products/${product._id}/` });
+    product.images = images.filter((img) => img !== imageUrl);
+    await product.save();
+
+    await recordAudit({
+      req,
+      action: 'product.image_removed',
+      entityType: 'Product',
+      entityId: product._id,
+      metadata: { imageUrl, sellerId: product.seller, shopId: product.shop },
+    });
+  }
   res.json({ success: true, message: 'Image removed', product, images: product.images });
 });
 
@@ -265,10 +302,12 @@ export const bulkDeleteProducts = asyncHandler(async (req, res) => {
 // @access  Public
 export const getProductMeta = asyncHandler(async (_req, res) => {
   const categories = await Product.aggregate([
+    { $match: { status: 'published' } },
     { $group: { _id: '$category', count: { $sum: 1 } } },
     { $sort: { count: -1 } },
   ]);
   const totals = await Product.aggregate([
+    { $match: { status: 'published' } },
     {
       $group: {
         _id: null,
@@ -295,7 +334,6 @@ export const getTopSelling = asyncHandler(async (_req, res) => {
     { $unwind: '$items' },
     { $group: { _id: '$items.product', units: { $sum: '$items.quantity' }, revenue: { $sum: { $multiply: ['$items.price', '$items.quantity'] } } } },
     { $sort: { units: -1 } },
-    { $limit: 6 },
     {
       $lookup: {
         from: 'products',
@@ -305,6 +343,8 @@ export const getTopSelling = asyncHandler(async (_req, res) => {
       },
     },
     { $unwind: '$product' },
+    { $match: { 'product.status': 'published' } },
+    { $limit: 6 },
     {
       $project: {
         _id: '$product._id',

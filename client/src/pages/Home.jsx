@@ -6,8 +6,6 @@ import {
   Truck,
   Headphones,
   Wallet,
-  Star,
-  Quote,
   Sparkles,
   Smartphone,
   Shirt,
@@ -16,11 +14,11 @@ import {
   SprayCan,
   Dumbbell,
   BookOpen,
+  Store,
 } from 'lucide-react';
 import { productsAPI } from '../services/api';
 import ProductCard from '../components/ProductCard';
 import { SectionHeading, Loader } from '../components/Common';
-import { useToast } from '../context/ToastContext';
 
 const categories = [
   { name: 'Electronics', icon: Smartphone, color: '#e8f3ef', tint: '#0b6b4f', count: 'Gadgets & tech' },
@@ -33,32 +31,9 @@ const categories = [
   { name: 'Other', icon: Sparkles, color: '#f1f1f4', tint: '#4b5563', count: 'Discover more' },
 ];
 
-const testimonials = [
-  {
-    name: 'Alice Uwimana',
-    role: 'Customer · Kigali',
-    text: 'I ordered organic coffee and a backpack in the morning and they arrived the same afternoon. The quality is excellent — GuraNeza is now my go-to shop!',
-    initials: 'AU',
-  },
-  {
-    name: 'Jean Paul N.',
-    role: 'Customer · Gasabo',
-    text: 'Finally an online shop that feels local and trustworthy. Paying on delivery made it so easy, and the product was exactly as described.',
-    initials: 'JP',
-  },
-  {
-    name: 'Marie Claire',
-    role: 'Customer · Nyarugenge',
-    text: 'Their skincare selection is amazing and delivery was super fast. Customer service answered all my questions within minutes.',
-    initials: 'MC',
-  },
-];
-
 const Home = () => {
   const [featured, setFeatured] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [email, setEmail] = useState('');
-  const toast = useToast();
 
   useEffect(() => {
     let cancelled = false;
@@ -69,13 +44,6 @@ const Home = () => {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
-
-  const subscribe = (e) => {
-    e.preventDefault();
-    if (!email) return;
-    toast('You are subscribed! Watch your inbox for GuraNeza deals.');
-    setEmail('');
-  };
 
   return (
     <div className="home-page">
@@ -97,11 +65,11 @@ const Home = () => {
             </div>
             <div className="hero__trust">
               <div className="hero__avatars">
-                <span>AU</span><span>JP</span><span>MC</span><span>+</span>
+                <span><Store size={14} /></span><span><ShieldCheck size={14} /></span><span><Truck size={14} /></span>
               </div>
               <div>
-                <div className="hero__stars"><Star size={14} fill="currentColor" /> <Star size={14} fill="currentColor" /> <Star size={14} fill="currentColor" /> <Star size={14} fill="currentColor" /> <Star size={14} fill="currentColor" /></div>
-                <small>Loved by 2,000+ happy shoppers in Rwanda</small>
+                <strong>Local sellers. Secure ordering. Kigali delivery.</strong>
+                <small>Built for shoppers and businesses across Rwanda.</small>
               </div>
             </div>
           </div>
@@ -190,7 +158,6 @@ const Home = () => {
                 src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1000&q=85"
                 alt="Friends shopping together"
               />
-              <div className="promo-split__stat"><strong>2,000+</strong><span>happy customers</span></div>
             </div>
             <div className="promo-split__content">
               <span className="eyebrow">Why GuraNeza?</span>
@@ -211,46 +178,16 @@ const Home = () => {
         </div>
       </section>
 
-      {/* Testimonials */}
-      <section className="section section--dark">
-        <div className="container">
-          <SectionHeading
-            eyebrow="Kind words"
-            title="What our customers say"
-            subtitle="Real stories from shoppers across Kigali."
-            center
-          />
-          <div className="testimonial-grid">
-            {testimonials.map((t) => (
-              <article key={t.name} className="testimonial-card">
-                <Quote size={26} className="testimonial-card__quote" />
-                <div className="testimonial-card__stars">
-                  {[1, 2, 3, 4, 5].map((s) => <Star key={s} size={14} fill="currentColor" />)}
-                </div>
-                <p>“{t.text}”</p>
-                <div className="testimonial-card__author">
-                  <span>{t.initials}</span>
-                  <div><strong>{t.name}</strong><small>{t.role}</small></div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Newsletter CTA */}
+      {/* Seller CTA */}
       <section className="section newsletter-section">
         <div className="container">
           <div className="newsletter-box">
             <div>
-              <span className="eyebrow eyebrow--light">Never miss a deal</span>
-              <h2>Be first to know about new arrivals & offers</h2>
-              <p>Join the GuraNeza family. We promise only the good stuff.</p>
+              <span className="eyebrow eyebrow--light">Grow with GuraNeza</span>
+              <h2>Open your own digital shop</h2>
+              <p>Apply to sell on GuraNeza and reach customers across Kigali.</p>
             </div>
-            <form onSubmit={subscribe}>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter your email address" required />
-              <button className="btn btn--gold" type="submit">Subscribe <ArrowRight size={17} /></button>
-            </form>
+            <Link to="/become-a-seller" className="btn btn--gold">Become a seller <ArrowRight size={17} /></Link>
           </div>
         </div>
       </section>

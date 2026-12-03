@@ -2,6 +2,7 @@ import SellerInvitation from '../models/SellerInvitation.js';
 import User from '../models/User.js';
 import { asyncHandler } from '../middleware/error.js';
 import { generateToken } from '../middleware/auth.js';
+import { hasRole, ROLES } from '../config/rbac.js';
 import { validatePasswordStrength } from '../utils/password.js';
 import { withTransaction } from '../utils/transaction.js';
 import { httpError } from '../utils/text.js';
@@ -103,11 +104,12 @@ export const activateSeller = asyncHandler(async (req, res) => {
     const seller = await userQuery;
 
     if (!seller) throw httpError(404, 'The seller account no longer exists.');
-    if (!['seller', 'SELLER'].includes(String(seller.role))) {
+    if (!hasRole(seller, ROLES.SELLER)) {
       throw httpError(409, 'This account is not a seller account.');
     }
 
     seller.password = password;
+    seller.accountStatus = 'active';
     seller.isActive = true;
     seller.mustChangePassword = false;
     seller.emailVerifiedAt = new Date();
@@ -146,7 +148,7 @@ export const activateSeller = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     message: 'Your seller account is active. Welcome to GuraNeza!',
-    token: generateToken(user._id),
+    token: generateToken(user._id, user.tokenVersion),
     user: serializeUser(user),
   });
 });

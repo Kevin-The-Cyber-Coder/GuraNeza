@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { generateOrderNumber } from '../utils/reference.js';
 
 const orderItemSchema = new mongoose.Schema(
   {
@@ -10,7 +11,7 @@ const orderItemSchema = new mongoose.Schema(
     name: { type: String, required: true },
     image: { type: String, default: '' },
     price: { type: Number, required: true },
-    quantity: { type: Number, required: true, min: 1 },
+    quantity: { type: Number, required: true, min: 1, max: 50 },
   },
   { _id: true }
 );
@@ -63,6 +64,13 @@ const orderSchema = new mongoose.Schema(
       enum: ['cash-on-delivery', 'mobile-money', 'bank-transfer'],
       default: 'cash-on-delivery',
     },
+    // Only set when a server-validated promotion was redeemed at checkout.
+    promoCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: '',
+    },
     paymentStatus: {
       type: String,
       enum: ['pending', 'paid', 'failed'],
@@ -77,21 +85,20 @@ const orderSchema = new mongoose.Schema(
       type: [statusTimelineSchema],
       default: () => [{ status: 'Pending', note: 'Order placed successfully', date: new Date() }],
     },
+    // Persisted guard so cancelling or deleting an order can never restock twice.
+    stockRestocked: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   { timestamps: true }
 );
 
-// Human-friendly order number: GN-YYYYMMDD-XXXX
+// Human-friendly order number: GN-YYYYMMDD-NNNNNN
 orderSchema.pre('save', async function (next) {
   if (!this.orderNumber) {
-    const date = new Date();
-    const stamp = [
-      date.getFullYear(),
-      String(date.getMonth() + 1).padStart(2, '0'),
-      String(date.getDate()).padStart(2, '0'),
-    ].join('');
-    const random = Math.floor(1000 + Math.random() * 9000);
-    this.orderNumber = `GN-${stamp}-${random}`;
+    this.orderNumber = generateOrderNumber();
   }
   next();
 });

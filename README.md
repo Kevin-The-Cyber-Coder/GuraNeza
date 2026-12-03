@@ -13,6 +13,30 @@
 
 [Live Storefront](https://guraneza-ja1a.onrender.com/) · [API Health](https://guraneza-api.onrender.com/api/health) · [Report Issue](https://github.com/Kevin-The-Cyber-Coder/GuraNeza/issues) · [Contributing](CONTRIBUTING.md)
 
+## Local Development
+
+The project is configured for localhost by default.
+
+- **API:** http://localhost:5000/api
+- **Client:** http://localhost:5173
+- **Client build env:** client/.env.production sets VITE_API_URL=http://localhost:5000/api
+- **Server CORS:** allows localhost origins by default (CLIENT_URL can override/add origins).
+
+Start both services:
+
+`ash
+# Terminal 1
+cd server
+npm install
+npm run dev
+
+# Terminal 2
+cd client
+npm install
+npm run dev
+`
+
+JWT tokens expire using UTC time (JWT_EXPIRES_IN, default 30d) and are verified with the server-side secret from the environment. See `docs/RBAC.md` for role rules and `docs/SECURITY.md` for local configuration and credential-rotation notes.
 </div>
 
 ---

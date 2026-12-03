@@ -56,14 +56,20 @@ const errorHandler = (err, _req, res, _next) => {
         : 'Invalid file upload';
   }
 
-  if (code >= 500 && !isProd) console.error('[Error]', err);
+  if (code >= 500) {
+    if (isProd) {
+      // Never leak internal error text or stack traces to API clients.
+      message = 'Something went wrong. Please try again later.';
+    } else {
+      console.error('[Error]', err);
+    }
+  }
 
   const body = {
     success: false,
     message,
     ...(errors ? { errors } : {}),
   };
-  if (!isProd && err.stack) body.stack = err.stack;
 
   res.status(code).json(body);
 };
@@ -73,3 +79,5 @@ export default errorHandler;
 /** Wraps async controllers so rejected promises reach the error handler. */
 export const asyncHandler = (fn) => (req, res, next) =>
   Promise.resolve(fn(req, res, next)).catch(next);
+
+export const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });

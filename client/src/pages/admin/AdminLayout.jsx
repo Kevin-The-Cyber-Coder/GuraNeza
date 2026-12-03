@@ -1,20 +1,59 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Package, ShoppingCart, Mail, LogOut,
-  Menu, X, ExternalLink, Bell, Search, Store, CheckCheck,
+  LayoutDashboard, Package, ShoppingCart, Mail, LogOut, Menu, X, ExternalLink, Bell, CheckCheck,
+  Store, Users, UserCog, Tags, CreditCard, Percent, Wallet, Truck, Ticket, Star, AlertTriangle,
+  BarChart3, Megaphone, Shield, FileText, Settings, ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { notificationsAPI } from '../../services/api';
 import Logo from '../../components/Logo';
 import { formatDate } from '../../utils/helpers';
 
-const navItems = [
-  { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/admin/products', label: 'Products', icon: Package },
-  { to: '/admin/orders', label: 'Orders', icon: ShoppingCart },
-  { to: '/admin/seller-applications', label: 'Seller Applications', icon: Store },
-  { to: '/admin/contacts', label: 'Messages', icon: Mail },
+const navSections = [
+  {
+    label: 'OVERVIEW',
+    items: [
+      { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+      { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+    ],
+  },
+  {
+    label: 'MARKETPLACE',
+    items: [
+      { to: '/admin/seller-applications', label: 'Seller Applications', icon: UserCog },
+      { to: '/admin/sellers', label: 'Sellers', icon: Users },
+      { to: '/admin/shops', label: 'Shops', icon: Store },
+      { to: '/admin/customers', label: 'Customers', icon: Users },
+      { to: '/admin/products', label: 'Products', icon: Package },
+      { to: '/admin/categories', label: 'Categories', icon: Tags },
+    ],
+  },
+  {
+    label: 'OPERATIONS',
+    items: [
+      { to: '/admin/orders', label: 'Orders', icon: ShoppingCart },
+      { to: '/admin/payments', label: 'Payments', icon: CreditCard },
+      { to: '/admin/commissions', label: 'Commissions', icon: Percent },
+      { to: '/admin/payouts', label: 'Payouts', icon: Wallet },
+      { to: '/admin/delivery', label: 'Delivery', icon: Truck },
+      { to: '/admin/coupons', label: 'Coupons & Promos', icon: Ticket },
+      { to: '/admin/reviews', label: 'Reviews', icon: Star },
+      { to: '/admin/disputes', label: 'Disputes', icon: AlertTriangle },
+      { to: '/admin/contacts', label: 'Messages', icon: Mail },
+    ],
+  },
+  {
+    label: 'PLATFORM',
+    items: [
+      { to: '/admin/advertisements', label: 'Advertisements', icon: Megaphone },
+      { to: '/admin/notifications', label: 'Notifications', icon: Bell },
+      { to: '/admin/staff', label: 'Staff & Permissions', icon: Shield },
+      { to: '/admin/audit-logs', label: 'Audit Logs', icon: FileText },
+      { to: '/admin/settings', label: 'Settings', icon: Settings },
+      { to: '/admin/security', label: 'Security Center', icon: ShieldCheck },
+    ],
+  },
 ];
 
 const AdminLayout = ({ children }) => {
@@ -26,14 +65,17 @@ const AdminLayout = ({ children }) => {
   const [unreadCount, setUnreadCount] = useState(0);
   const notifRef = useRef(null);
 
+  const initial = user?.name?.trim()?.charAt(0).toUpperCase() || '?';
+  const roleLabel = user?.role
+    ? String(user.role).replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
+    : 'Account';
+
   const loadNotifications = async () => {
     try {
       const data = await notificationsAPI.mine({ limit: 8 });
       setNotifications(data.notifications || []);
       setUnreadCount(data.unreadCount || 0);
-    } catch {
-      // non-blocking
-    }
+    } catch { /* non-blocking */ }
   };
 
   useEffect(() => {
@@ -50,10 +92,7 @@ const AdminLayout = ({ children }) => {
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
+  const handleLogout = () => { logout(); navigate('/login'); };
 
   const openNotification = async (n) => {
     try {
@@ -62,9 +101,7 @@ const AdminLayout = ({ children }) => {
         setNotifications((prev) => prev.map((x) => (x._id === n._id ? { ...x, readAt: new Date().toISOString() } : x)));
         setUnreadCount(data.unreadCount ?? Math.max(0, unreadCount - 1));
       }
-    } catch {
-      // ignore
-    }
+    } catch { /* ignore */ }
     setNotifOpen(false);
     if (n.link) navigate(n.link);
   };
@@ -74,9 +111,7 @@ const AdminLayout = ({ children }) => {
       await notificationsAPI.markAllRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, readAt: n.readAt || new Date().toISOString() })));
       setUnreadCount(0);
-    } catch {
-      // ignore
-    }
+    } catch { /* ignore */ }
   };
 
   return (
@@ -87,27 +122,31 @@ const AdminLayout = ({ children }) => {
           <button className="admin-sidebar__close" onClick={() => setSidebarOpen(false)}><X size={20} /></button>
         </div>
 
-        <div className="admin-sidebar__section">MANAGEMENT</div>
-        <nav className="admin-nav">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive ? 'active' : '')}>
-                <Icon size={19} /> {item.label}
-              </NavLink>
-            );
-          })}
-        </nav>
+        {navSections.map((section) => (
+          <div key={section.label}>
+            <div className="admin-sidebar__section">{section.label}</div>
+            <nav className="admin-nav">
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive ? 'active' : '')} onClick={() => setSidebarOpen(false)}>
+                    <Icon size={18} /> {item.label}
+                  </NavLink>
+                );
+              })}
+            </nav>
+          </div>
+        ))}
 
         <div className="admin-sidebar__section">STOREFRONT</div>
         <nav className="admin-nav">
-          <Link to="/"><ExternalLink size={19} /> View website</Link>
+          <Link to="/"><ExternalLink size={18} /> View website</Link>
         </nav>
 
         <div className="admin-sidebar__bottom">
           <div className="admin-user-card">
-            <span className="admin-user-card__avatar">{user?.name?.charAt(0).toUpperCase()}</span>
-            <div><strong>{user?.name}</strong><small>Administrator</small></div>
+            <span className="admin-user-card__avatar">{initial}</span>
+            <div><strong>{user?.name?.trim() || 'Account'}</strong><small>{roleLabel}</small></div>
           </div>
           <button onClick={handleLogout} className="admin-logout"><LogOut size={17} /> Sign out</button>
         </div>
@@ -118,9 +157,8 @@ const AdminLayout = ({ children }) => {
       <div className="admin-main">
         <header className="admin-header">
           <button className="admin-header__menu" onClick={() => setSidebarOpen(true)}><Menu size={21} /></button>
-          <div className="admin-header__title"><strong>GuraNeza Admin</strong><span>Kigali, Rwanda</span></div>
+          <div className="admin-header__title"><strong>GuraNeza Admin</strong><span>{user?.role ? `${roleLabel} control center` : 'Control center'}</span></div>
           <div className="admin-header__actions">
-            <span className="admin-header__search"><Search size={17} /> Search console</span>
             <div ref={notifRef} style={{ position: 'relative' }}>
               <button className="admin-header__bell" aria-label="Notifications" onClick={() => { setNotifOpen((v) => !v); if (!notifOpen) loadNotifications(); }} style={{ position: 'relative' }}>
                 <Bell size={19} />
@@ -149,7 +187,7 @@ const AdminLayout = ({ children }) => {
                 </div>
               )}
             </div>
-            <div className="admin-header__avatar">{user?.name?.charAt(0).toUpperCase()}</div>
+            <div className="admin-header__avatar">{initial}</div>
           </div>
         </header>
         <main className="admin-content">{children}</main>

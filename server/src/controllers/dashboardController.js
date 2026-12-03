@@ -3,6 +3,16 @@ import Product from '../models/Product.js';
 import User from '../models/User.js';
 import Contact from '../models/Contact.js';
 import { asyncHandler } from '../middleware/error.js';
+import { LEGACY_ROLE_MAP, ROLES } from '../config/rbac.js';
+
+const CUSTOMER_ROLES = [
+  ...new Set([
+    ROLES.CUSTOMER,
+    ...Object.entries(LEGACY_ROLE_MAP)
+      .filter(([, canonical]) => canonical === ROLES.CUSTOMER)
+      .flatMap(([legacy]) => [legacy, legacy.toUpperCase()]),
+  ]),
+];
 
 // @desc    Aggregate key metrics for the admin dashboard, including daily sales
 // @route   GET /api/dashboard/stats
@@ -29,7 +39,7 @@ export const getDashboardStats = asyncHandler(async (_req, res) => {
         },
       },
     ]),
-    User.countDocuments({ role: 'customer' }),
+    User.countDocuments({ role: { $in: CUSTOMER_ROLES } }),
     Contact.countDocuments({ status: 'New' }),
   ]);
 

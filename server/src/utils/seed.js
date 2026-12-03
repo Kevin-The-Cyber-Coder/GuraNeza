@@ -1,12 +1,9 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Product from '../models/Product.js';
 import Order from '../models/Order.js';
 import Contact from '../models/Contact.js';
-import SellerApplication from '../models/SellerApplication.js';
-import SellerInvitation from '../models/SellerInvitation.js';
-import AuditLog from '../models/AuditLog.js';
-import Notification from '../models/Notification.js';
 import env, { isProd } from '../config/env.js';
 
 if (isProd) {
@@ -24,8 +21,6 @@ const PRODUCTS = [
     price: 89000,
     oldPrice: 115000,
     stock: 24,
-    rating: 4.8,
-    numReviews: 128,
     featured: true,
     tags: ['audio', 'wireless', 'trending'],
     images: [img('photo-1505740420928-5e560c06d30e'), img('photo-1484704849700-f032a568e944')],
@@ -38,8 +33,6 @@ const PRODUCTS = [
     price: 145000,
     oldPrice: 175000,
     stock: 15,
-    rating: 4.7,
-    numReviews: 86,
     featured: true,
     tags: ['wearable', 'fitness', 'smart'],
     images: [img('photo-1523275335684-37898b6baf30'), img('photo-1546868871-7041f2a55e12')],
@@ -52,8 +45,6 @@ const PRODUCTS = [
     price: 690000,
     oldPrice: 0,
     stock: 6,
-    rating: 4.9,
-    numReviews: 41,
     featured: true,
     tags: ['camera', 'photography', 'premium'],
     images: [img('photo-1526170375885-4d8ecf77b99f'), img('photo-1516035069371-29a1b244cc32')],
@@ -66,8 +57,6 @@ const PRODUCTS = [
     price: 28000,
     oldPrice: 35000,
     stock: 48,
-    rating: 4.5,
-    numReviews: 64,
     featured: false,
     tags: ['accessories', 'summer'],
     images: [img('photo-1572635196237-14b3f281503f')],
@@ -80,8 +69,6 @@ const PRODUCTS = [
     price: 55000,
     oldPrice: 0,
     stock: 32,
-    rating: 4.8,
-    numReviews: 93,
     featured: true,
     tags: ['bag', 'leather', 'local'],
     images: [img('photo-1553062407-98eeb64c6a62'), img('photo-1584917865442-de89df76afd3')],
@@ -94,8 +81,6 @@ const PRODUCTS = [
     price: 72000,
     oldPrice: 90000,
     stock: 27,
-    rating: 4.6,
-    numReviews: 112,
     featured: false,
     tags: ['shoes', 'sports', 'sale'],
     images: [img('photo-1542291026-7eec264c27ff'), img('photo-1600185365483-26d7a4cc7519')],
@@ -108,8 +93,6 @@ const PRODUCTS = [
     price: 420000,
     oldPrice: 480000,
     stock: 8,
-    rating: 4.7,
-    numReviews: 28,
     featured: true,
     tags: ['furniture', 'living room'],
     images: [img('photo-1555041469-a586c61ea9bc'), img('photo-1567016432779-094069958ea5')],
@@ -122,8 +105,6 @@ const PRODUCTS = [
     price: 48000,
     oldPrice: 0,
     stock: 40,
-    rating: 4.4,
-    numReviews: 57,
     featured: false,
     tags: ['kitchen', 'ceramic'],
     images: [img('photo-1514228742587-6b1558fcca3d')],
@@ -136,8 +117,6 @@ const PRODUCTS = [
     price: 22000,
     oldPrice: 0,
     stock: 55,
-    rating: 4.6,
-    numReviews: 73,
     featured: false,
     tags: ['plants', 'decor'],
     images: [img('photo-1416879595882-3373a0480b5b'), img('photo-1485955900006-10f4d324d411')],
@@ -150,8 +129,6 @@ const PRODUCTS = [
     price: 39000,
     oldPrice: 52000,
     stock: 34,
-    rating: 4.8,
-    numReviews: 145,
     featured: true,
     tags: ['skincare', 'beauty', 'local'],
     images: [img('photo-1596462502278-27bfdc403348'), img('photo-1556228720-195a672e8a03')],
@@ -164,8 +141,6 @@ const PRODUCTS = [
     price: 18500,
     oldPrice: 0,
     stock: 62,
-    rating: 4.5,
-    numReviews: 89,
     featured: false,
     tags: ['hair', 'oil'],
     images: [img('photo-1522335789203-aabd1fc54bc9')],
@@ -178,8 +153,6 @@ const PRODUCTS = [
     price: 12500,
     oldPrice: 15000,
     stock: 120,
-    rating: 4.9,
-    numReviews: 210,
     featured: true,
     tags: ['coffee', 'organic', 'local', 'rwanda'],
     images: [img('photo-1447933601403-0c6688de566e'), img('photo-1495474472287-4d71bcdd2085')],
@@ -192,8 +165,6 @@ const PRODUCTS = [
     price: 9800,
     oldPrice: 0,
     stock: 85,
-    rating: 4.7,
-    numReviews: 96,
     featured: false,
     tags: ['honey', 'organic', 'local'],
     images: [img('photo-1587049352851-8d4e89133924')],
@@ -206,8 +177,6 @@ const PRODUCTS = [
     price: 32000,
     oldPrice: 0,
     stock: 45,
-    rating: 4.5,
-    numReviews: 51,
     featured: false,
     tags: ['fitness', 'yoga'],
     images: [img('photo-1592432678016-e910b452f9a2'), img('photo-1544367567-0f2fcb009e0b')],
@@ -220,8 +189,6 @@ const PRODUCTS = [
     price: 95000,
     oldPrice: 120000,
     stock: 18,
-    rating: 4.6,
-    numReviews: 38,
     featured: false,
     tags: ['fitness', 'weights'],
     images: [img('photo-1584735175315-9d5df23860e6')],
@@ -234,8 +201,6 @@ const PRODUCTS = [
     price: 16500,
     oldPrice: 0,
     stock: 70,
-    rating: 4.4,
-    numReviews: 44,
     featured: false,
     tags: ['books', 'self help'],
     images: [img('photo-1544947950-fa07a98d237f'), img('photo-1512820790803-83ca734da794')],
@@ -245,63 +210,73 @@ const PRODUCTS = [
 
 const seed = async () => {
   try {
+    if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD || String(env.ADMIN_PASSWORD).length < 8) {
+      throw new Error('Set ADMIN_EMAIL and a strong ADMIN_PASSWORD in server/.env before seeding.');
+    }
+
     await mongoose.connect(env.MONGO_URI);
     console.log('[Seed] Connected to MongoDB');
 
-    // Keep the database idempotent by clearing existing data (dev only).
-    await Promise.all([
-      Product.deleteMany({}),
-      Order.deleteMany({}),
-      Contact.deleteMany({}),
-      SellerApplication.deleteMany({}),
-      SellerInvitation.deleteMany({}),
-      AuditLog.deleteMany({}),
-      Notification.deleteMany({}),
-      User.deleteMany({ email: { $in: [
-        env.ADMIN_EMAIL.toLowerCase(),
-        'demo@guraneza.rw',
-      ] } }),
-    ]);
-    console.log('[Seed] Cleared existing demo data');
+    // Idempotent: create missing demo records only. Existing user data is never cleared.
+    const adminEmail = env.ADMIN_EMAIL.toLowerCase();
+    let admin = await User.findOne({ email: adminEmail });
+    if (!admin) {
+      admin = await User.create({
+        name: env.ADMIN_NAME,
+        email: adminEmail,
+        password: env.ADMIN_PASSWORD,
+        role: 'SUPER_ADMIN',
+        phone: '+250 788 000 000',
+        address: 'Kigali, Rwanda',
+      });
+      console.log('[Seed] Created administrator account');
+    } else {
+      console.log('[Seed] Administrator account already exists; left unchanged');
+    }
 
-    // Admin account
-    const admin = await User.create({
-      name: env.ADMIN_NAME,
-      email: env.ADMIN_EMAIL.toLowerCase(),
-      password: env.ADMIN_PASSWORD,
-      role: 'admin',
-      phone: '+250 788 000 000',
-      address: 'Kigali, Rwanda',
-    });
+    const demoEmail = 'demo@guraneza.rw';
+    const demoPassword = process.env.DEMO_PASSWORD || `Demo-${crypto.randomBytes(4).toString('hex')}`;
+    let demo = await User.findOne({ email: demoEmail });
+    let demoCreated = false;
+    if (!demo) {
+      demo = await User.create({
+        name: 'Demo Customer',
+        email: demoEmail,
+        password: demoPassword,
+        role: 'CUSTOMER',
+        phone: '+250 788 123 456',
+        address: 'Gasabo District, Kigali',
+      });
+      demoCreated = true;
+      console.log('[Seed] Created demo customer account');
+    } else {
+      console.log('[Seed] Demo customer already exists; left unchanged');
+    }
 
-    // Demo customer
-    const demo = await User.create({
-      name: 'Demo Customer',
-      email: 'demo@guraneza.rw',
-      password: 'Demo@123',
-      role: 'customer',
-      phone: '+250 788 123 456',
-      address: 'Gasabo District, Kigali',
-    });
+    const products = [];
+    for (const product of PRODUCTS) {
+      const slug = product.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      let doc = await Product.findOne({ slug });
+      if (!doc) {
+        doc = await Product.create({
+          ...product,
+          slug,
+          shortDescription: product.description.slice(0, 160),
+          status: 'published',
+        });
+      }
+      products.push(doc);
+    }
+    console.log(`[Seed] ${products.length} catalogue products ready`);
 
-    // Products (slug is generated by a pre-save hook, which insertMany skips)
-    const products = await Product.insertMany(
-      PRODUCTS.map((product) => ({
-        ...product,
-        slug: product.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
-        shortDescription: product.description.slice(0, 160),
-      }))
-    );
-    console.log(`[Seed] Created ${products.length} products`);
-
-    // Sample orders so the admin dashboard has data on first run
     const first = products[0];
     const second = products[11];
     const third = products[4];
     const now = Date.now();
-    await Order.insertMany([
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const sampleOrders = [
       {
-        orderNumber: `GN-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-1001`,
+        orderNumber: `GN-${stamp}-1001`,
         user: demo._id,
         customer: { name: demo.name, email: demo.email, phone: demo.phone },
         shipping: { address: demo.address, city: 'Kigali', district: 'Gasabo' },
@@ -319,7 +294,7 @@ const seed = async () => {
         createdAt: new Date(now - 86400000 * 2),
       },
       {
-        orderNumber: `GN-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-1002`,
+        orderNumber: `GN-${stamp}-1002`,
         user: null,
         customer: { name: 'Alice Uwimana', email: 'alice@example.com', phone: '+250 789 111 222' },
         shipping: { address: 'Nyarugenge, Kigali', city: 'Kigali', district: 'Nyarugenge' },
@@ -335,9 +310,12 @@ const seed = async () => {
         ],
         createdAt: new Date(now - 86400000 * 5),
       },
-    ]);
+    ];
+    for (const order of sampleOrders) {
+      if (!(await Order.exists({ orderNumber: order.orderNumber }))) await Order.create(order);
+    }
 
-    await Contact.insertMany([
+    const sampleContacts = [
       {
         name: 'Jean Paul',
         email: 'jeanpaul@example.com',
@@ -353,12 +331,20 @@ const seed = async () => {
         message: 'We are a local cooperative and would like to discuss supplying handmade products to GuraNeza.',
         status: 'Read',
       },
-    ]);
+    ];
+    for (const contact of sampleContacts) {
+      await Contact.updateOne(
+        { email: contact.email, subject: contact.subject },
+        { $setOnInsert: contact },
+        { upsert: true }
+      );
+    }
 
     console.log('\n[Seed] ✅ Seed completed successfully!');
     console.log('-------------------------------------------');
-    console.log('  Admin  :', admin.email, '/ Admin@123');
-    console.log('  Demo   :', demo.email, '/ Demo@123');
+    console.log('  Admin  :', admin.email, '(password from ADMIN_PASSWORD)');
+    if (demoCreated) console.log('  Demo   :', demo.email, '/', demoPassword);
+    else console.log('  Demo   :', demo.email, '(existing account left unchanged)');
     console.log('  Products:', products.length);
     console.log('-------------------------------------------\n');
   } catch (error) {

@@ -48,6 +48,7 @@ export const authAPI = {
   register: (data) => api.post('/auth/register', data),
   me: () => api.get('/auth/me'),
   updateProfile: (data) => api.put('/auth/profile', data),
+  logout: () => api.post('/auth/logout'),
 };
 
 // ---- Products ----
@@ -89,6 +90,7 @@ export const productsAPI = {
 export const ordersAPI = {
   create: (data) => api.post('/orders', data),
   mine: () => api.get('/orders/my-orders'),
+  sellerMine: () => api.get('/orders/seller/mine'),
   track: (data) => api.post('/orders/track', data),
   all: (params = {}) => {
     const query = new URLSearchParams(
@@ -167,6 +169,8 @@ export const sellerInvitationsAPI = {
 };
 
 export const shopsAPI = {
+  publicById: (id) => api.get(`/shops/public/${id}`),
+  publicBySlug: (slug) => api.get(`/shops/slug/${encodeURIComponent(slug)}`),
   mine: () => api.get('/shops/me'),
   updateMine: (data) => api.put('/shops/me', data),
   uploadLogo: (file) => {
@@ -179,6 +183,159 @@ export const shopsAPI = {
     form.append('cover', file);
     return request('/shops/me/cover', { method: 'POST', body: form });
   },
+  analytics: () => api.get('/shops/me/analytics'),
+  customers: () => api.get('/shops/me/customers'),
+};
+
+export const adminAPI = {
+  users: (params = {}) => {
+    const query = new URLSearchParams(Object.entries(params).reduce((a, [k, v]) => { if (v) a[k] = v; return a; }, {})).toString();
+    return api.get(`/admin/users${query ? `?${query}` : ''}`);
+  },
+  updateUserStatus: (id, status) => api.patch(`/admin/users/${id}/status`, { status }),
+  shops: (params = {}) => {
+    const query = new URLSearchParams(Object.entries(params).reduce((a, [k, v]) => { if (v) a[k] = v; return a; }, {})).toString();
+    return api.get(`/admin/shops${query ? `?${query}` : ''}`);
+  },
+  updateShopStatus: (id, status) => api.patch(`/admin/shops/${id}/status`, { status }),
+  auditLogs: (params = {}) => {
+    const query = new URLSearchParams(Object.entries(params).reduce((a, [k, v]) => { if (v) a[k] = v; return a; }, {})).toString();
+    return api.get(`/admin/audit-logs${query ? `?${query}` : ''}`);
+  },
+  securityOverview: () => api.get('/admin/security-overview'),
+  categoriesOverview: () => api.get('/admin/categories-overview'),
+  platformSettings: () => api.get('/admin/settings'),
+  platformAnalytics: () => api.get('/admin/analytics'),
+};
+
+// ---- Phase 2 API groups ----
+const toQuery = (params = {}) => {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '' && value !== 'All') query.set(key, value);
+  });
+  const text = query.toString();
+  return text ? `?${text}` : '';
+};
+
+export const reviewsAPI = {
+  forProduct: (productId) => api.get(`/reviews/product/${productId}`),
+  mine: () => api.get('/reviews/mine'),
+  create: (data) => api.post('/reviews', data),
+  update: (id, data) => api.put(`/reviews/${id}`, data),
+  remove: (id) => api.delete(`/reviews/${id}`),
+  all: (params = {}) => api.get(`/reviews${toQuery(params)}`),
+  moderate: (id, status) => api.patch(`/reviews/${id}/moderate`, { status }),
+  reply: (id, text) => api.post(`/reviews/${id}/reply`, { text }),
+};
+
+export const favoritesAPI = {
+  products: () => api.get('/favorites/products'),
+  addProduct: (productId) => api.post(`/favorites/products/${productId}`, {}),
+  removeProduct: (productId) => api.delete(`/favorites/products/${productId}`),
+  shops: () => api.get('/favorites/shops'),
+  addShop: (shopId) => api.post(`/favorites/shops/${shopId}`, {}),
+  removeShop: (shopId) => api.delete(`/favorites/shops/${shopId}`),
+};
+
+export const addressesAPI = {
+  list: () => api.get('/addresses'),
+  create: (data) => api.post('/addresses', data),
+  update: (id, data) => api.put(`/addresses/${id}`, data),
+  remove: (id) => api.delete(`/addresses/${id}`),
+};
+
+export const notificationPreferencesAPI = {
+  get: () => api.get('/notification-preferences'),
+  update: (data) => api.put('/notification-preferences', data),
+};
+
+export const supportAPI = {
+  create: (data) => api.post('/support/tickets', data),
+  mine: () => api.get('/support/tickets/mine'),
+  get: (id) => api.get(`/support/tickets/${id}`),
+  addMessage: (id, text) => api.post(`/support/tickets/${id}/messages`, { text }),
+  updateStatus: (id, status) => api.patch(`/support/tickets/${id}/status`, { status }),
+  all: (params = {}) => api.get(`/support/tickets${toQuery(params)}`),
+};
+
+export const announcementsAPI = {
+  list: () => api.get('/announcements'),
+  admin: () => api.get('/announcements/admin'),
+  create: (data) => api.post('/announcements', data),
+  update: (id, data) => api.put(`/announcements/${id}`, data),
+  remove: (id) => api.delete(`/announcements/${id}`),
+};
+
+export const subscriptionsAPI = {
+  plans: () => api.get('/subscriptions/plans'),
+  plansAdmin: () => api.get('/subscriptions/plans/admin'),
+  createPlan: (data) => api.post('/subscriptions/plans', data),
+  mine: () => api.get('/subscriptions/mine'),
+  subscribe: (planId) => api.post('/subscriptions/subscribe', { planId }),
+  updateStatus: (id, status) => api.patch(`/subscriptions/${id}/status`, { status }),
+  all: (params = {}) => api.get(`/subscriptions${toQuery(params)}`),
+};
+
+export const paymentsAPI = {
+  config: () => api.get('/payments/config'),
+  create: (data) => api.post('/payments', data),
+  mine: () => api.get('/payments/mine'),
+  all: (params = {}) => api.get(`/payments${toQuery(params)}`),
+  verify: (id, status, note) => api.patch(`/payments/${id}/verify`, { status, note }),
+  get: (id) => api.get(`/payments/${id}`),
+};
+
+export const deliveryAPI = {
+  config: () => api.get('/delivery/config'),
+  riders: () => api.get('/delivery/riders'),
+  createRider: (data) => api.post('/delivery/riders', data),
+  updateRider: (id, data) => api.put(`/delivery/riders/${id}`, data),
+  deleteRider: (id) => api.delete(`/delivery/riders/${id}`),
+  all: (params = {}) => api.get(`/delivery${toQuery(params)}`),
+  forOrder: (orderId) => api.get(`/delivery/order/${orderId}`),
+  create: (data) => api.post('/delivery', data),
+  update: (id, data) => api.patch(`/delivery/${id}`, data),
+};
+
+export const promotionsAPI = {
+  active: () => api.get('/promotions/active'),
+  all: (params = {}) => api.get(`/promotions${toQuery(params)}`),
+  create: (data) => api.post('/promotions', data),
+  update: (id, data) => api.put(`/promotions/${id}`, data),
+  remove: (id) => api.delete(`/promotions/${id}`),
+  validate: (data) => api.post('/promotions/validate', data),
+};
+
+export const commissionsAPI = {
+  list: () => api.get('/commissions'),
+  create: (data) => api.post('/commissions', data),
+  update: (id, data) => api.put(`/commissions/${id}`, data),
+  remove: (id) => api.delete(`/commissions/${id}`),
+};
+
+export const payoutsAPI = {
+  earnings: () => api.get('/payouts/earnings/me'),
+  mine: () => api.get('/payouts/mine'),
+  request: (data) => api.post('/payouts', data),
+  all: (params = {}) => api.get(`/payouts${toQuery(params)}`),
+  updateStatus: (id, data) => api.patch(`/payouts/${id}/status`, data),
+};
+
+export const disputesAPI = {
+  create: (data) => api.post('/disputes', data),
+  mine: () => api.get('/disputes/mine'),
+  get: (id) => api.get(`/disputes/${id}`),
+  message: (id, message) => api.post(`/disputes/${id}/messages`, { message }),
+  updateStatus: (id, data) => api.patch(`/disputes/${id}/status`, data),
+};
+
+export const advertisementsAPI = {
+  public: (params = {}) => api.get(`/advertisements${toQuery(params)}`),
+  admin: () => api.get('/advertisements/admin'),
+  create: (data) => api.post('/advertisements', data),
+  update: (id, data) => api.put(`/advertisements/${id}`, data),
+  remove: (id) => api.delete(`/advertisements/${id}`),
 };
 
 export default api;

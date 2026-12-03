@@ -8,17 +8,26 @@ import { dashboardAPI } from '../../services/api';
 import { Loader, ErrorState, StatusBadge } from '../../components/Common';
 import { formatShortRWF, formatRWF, formatDate } from '../../utils/helpers';
 
-const StatCard = ({ icon: Icon, label, value, hint, color, to }) => (
-  <Link to={to || '#'} className="stat-card" style={{ '--stat-color': color }}>
-    <span className="stat-card__icon"><Icon size={21} /></span>
-    <div className="stat-card__body">
-      <span>{label}</span>
-      <strong>{value}</strong>
-      <small>{hint}</small>
-    </div>
-    <ArrowUpRight size={17} className="stat-card__arrow" />
-  </Link>
-);
+const StatCard = ({ icon: Icon, label, value, hint, color, to }) => {
+  const content = (
+    <>
+      <span className="stat-card__icon"><Icon size={21} /></span>
+      <div className="stat-card__body">
+        <span>{label}</span>
+        <strong>{value}</strong>
+        <small>{hint}</small>
+      </div>
+    </>
+  );
+  return to ? (
+    <Link to={to} className="stat-card" style={{ '--stat-color': color }}>
+      {content}
+      <ArrowUpRight size={17} className="stat-card__arrow" />
+    </Link>
+  ) : (
+    <div className="stat-card" style={{ '--stat-color': color }}>{content}</div>
+  );
+};
 
 const AdminDashboard = () => {
   const [data, setData] = useState(null);
@@ -44,7 +53,7 @@ const AdminDashboard = () => {
   return (
     <div className="admin-dashboard">
       <div className="admin-page-head">
-        <div><span className="eyebrow">Overview</span><h1>Dashboard</h1><p>Here is what's happening with GuraNeza today.</p></div>
+        <div><span className="eyebrow">Overview</span><h1>Dashboard</h1><p>Here is what&apos;s happening with GuraNeza today.</p></div>
         <div className="admin-page-head__date">{formatDate(new Date(), { weekday: 'long' })}</div>
       </div>
 

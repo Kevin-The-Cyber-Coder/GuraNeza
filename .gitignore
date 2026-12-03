@@ -37,6 +37,12 @@ coverage/
 uploads/
 *.tmp
 .cache/
+
+# Local QA artifacts and browser session helpers
+.shot-payload.b64
+client/public/__shot-init.html
+client/public/59a660c8-3a17-405d-98e1-b5593385126f.jpg
+client/public/706a01f3-610c-4f77-9ffc-73a991bb4677.jpg
 .snapshot-run/
 .shot-payload.b64
 client/public/__shot-init.html

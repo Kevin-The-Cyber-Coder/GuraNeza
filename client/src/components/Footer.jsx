@@ -1,22 +1,10 @@
 import { Link } from 'react-router-dom';
-import { MapPin, Phone, Mail, Instagram, Facebook, Twitter, ArrowRight } from 'lucide-react';
-import { useState } from 'react';
-import { useToast } from '../context/ToastContext';
+import { MapPin, ArrowRight } from 'lucide-react';
 import Logo from './Logo';
 import { developers } from '../data/developers';
 
-const Footer = () => {
-  const [email, setEmail] = useState('');
-  const toast = useToast();
+const Footer = () => (
 
-  const subscribe = (e) => {
-    e.preventDefault();
-    if (!email) return;
-    toast('Thanks for subscribing! You are on the GuraNeza list.');
-    setEmail('');
-  };
-
-  return (
     <footer className="site-footer">
       <div className="container footer-top">
         <div className="footer-brand">
@@ -25,11 +13,6 @@ const Footer = () => {
             Your trusted neighbourhood shop for quality products at fair prices.
             From everyday essentials to something special — we bring good things closer to you.
           </p>
-          <div className="footer-socials">
-            <a href="https://instagram.com" target="_blank" rel="noreferrer" aria-label="Instagram"><Instagram size={18} /></a>
-            <a href="https://facebook.com" target="_blank" rel="noreferrer" aria-label="Facebook"><Facebook size={18} /></a>
-            <a href="https://twitter.com" target="_blank" rel="noreferrer" aria-label="Twitter"><Twitter size={18} /></a>
-          </div>
         </div>
 
         <div className="footer-col">
@@ -53,25 +36,13 @@ const Footer = () => {
         <div className="footer-col footer-contact">
           <h4>Visit Us</h4>
           <p><MapPin size={16} /> Kigali, Rwanda</p>
-          <p><Phone size={16} /> +250 788 000 000</p>
-          <p><Mail size={16} /> hello@guraneza.rw</p>
-          <p className="footer-hours">Mon–Sat: 8:00 AM – 7:00 PM</p>
+          <Link to="/contact"><ArrowRight size={16} /> Contact the GuraNeza team</Link>
         </div>
 
         <div className="footer-newsletter">
-          <h4>Stay in the loop</h4>
-          <p>Get fresh deals and new arrivals straight to your inbox.</p>
-          <form onSubmit={subscribe}>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Your email address"
-              aria-label="Email for newsletter"
-              required
-            />
-            <button type="submit" aria-label="Subscribe"><ArrowRight size={18} /></button>
-          </form>
+          <h4>Sell on GuraNeza</h4>
+          <p>Bring your business online with your own digital shop.</p>
+          <Link to="/become-a-seller" className="btn btn--outline btn--sm">Become a seller <ArrowRight size={16} /></Link>
         </div>
       </div>
 
@@ -91,6 +62,5 @@ const Footer = () => {
       </div>
     </footer>
   );
-};
 
 export default Footer;

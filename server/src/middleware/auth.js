@@ -10,7 +10,7 @@ const getToken = (req) => {
 };
 
 const isSuspended = (user) =>
-  user?.accountStatus === 'suspended' || user?.accountStatus === 'disabled' || user?.isActive === false;
+  ['suspended', 'disabled', 'pending'].includes(user?.accountStatus) || user?.isActive === false;
 
 /** Verifies the JWT and attaches the authenticated user to req.user. */
 export const protect = async (req, res, next) => {
@@ -21,9 +21,29 @@ export const protect = async (req, res, next) => {
     }
 
     const decoded = jwt.verify(token, env.JWT_SECRET);
+    if (!decoded || typeof decoded !== 'object' || !decoded.id) {
+      return res.status(401).json({ success: false, code: 'INVALID_TOKEN', message: 'Invalid or expired token' });
+    }
+
     const user = await User.findById(decoded.id).select('-password');
 
     if (!user) return res.status(401).json({ success: false, message: 'User no longer exists' });
+
+    // Legacy tokens have no version and cannot be trusted.
+    if (!Number.isInteger(decoded.v)) {
+      return res.status(401).json({
+        success: false,
+        code: 'INVALID_TOKEN',
+        message: 'Invalid or expired token',
+      });
+    }
+    if (decoded.v !== (user.tokenVersion || 0)) {
+      return res.status(401).json({
+        success: false,
+        code: 'TOKEN_REVOKED',
+        message: 'Session has been revoked, please sign in again',
+      });
+    }
 
     if (isSuspended(user)) {
       const role = normalizeRole(user.role);
@@ -47,7 +67,7 @@ export const protect = async (req, res, next) => {
         return res.status(403).json({
           success: false,
           code: 'PASSWORD_CHANGE_REQUIRED',
-          message: 'You must change your temporary password before continuing.',
+          message: 'You must set a new password before continuing.',
         });
       }
     }
@@ -140,9 +160,9 @@ export const requireActiveShop = (getShop) => async (req, res, next) => {
   }
 };
 
-/** Generates a signed JWT for a user id. */
-export const generateToken = (id) =>
-  jwt.sign({ id }, env.JWT_SECRET, {
+/** Generates a signed JWT for a user id and its current token version. */
+export const generateToken = (id, tokenVersion = 0) =>
+  jwt.sign({ id, v: tokenVersion }, env.JWT_SECRET, {
     expiresIn: env.JWT_EXPIRES_IN,
   });
 

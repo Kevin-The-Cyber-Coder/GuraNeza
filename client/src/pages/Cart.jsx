@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ShoppingBag, Trash2, Minus, Plus, ArrowRight, ShieldCheck, Truck, Tag } from 'lucide-react';
+import { Trash2, Minus, Plus, ArrowRight, ShieldCheck, Truck, Tag } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { EmptyState, Breadcrumbs } from '../components/Common';
 import { formatRWF, getImage } from '../utils/helpers';
@@ -59,7 +59,6 @@ const Cart = () => {
           <h3>Order summary</h3>
           <div className="cart-summary__row"><span>Subtotal ({itemCount} items)</span><strong>{formatRWF(subtotal)}</strong></div>
           <div className="cart-summary__row"><span>Delivery (Kigali)</span><strong>{formatRWF(shippingFee)}</strong></div>
-          <div className="cart-summary__row cart-summary__row--discount"><span>Discount</span><strong>{formatRWF(0)}</strong></div>
           <div className="cart-summary__divider" />
           <div className="cart-summary__total"><span>Total</span><strong>{formatRWF(total)}</strong></div>
           <Link to="/checkout" className="btn btn--primary btn--block btn--lg">Proceed to checkout <ArrowRight size={17} /></Link>

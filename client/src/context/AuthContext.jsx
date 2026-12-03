@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authAPI } from '../services/api';
 
 const AuthContext = createContext(null);
@@ -19,7 +19,7 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [loading, setLoading] = useState(!!localStorage.getItem(TOKEN_KEY));
 
-  const persist = (nextUser, nextToken) => {
+  const persist = useCallback((nextUser, nextToken) => {
     if (nextToken) {
       localStorage.setItem(TOKEN_KEY, nextToken);
       localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
@@ -29,7 +29,7 @@ export const AuthProvider = ({ children }) => {
     }
     setToken(nextToken || null);
     setUser(nextUser || null);
-  };
+  }, []);
 
   // Revalidate the saved session against the API on first load.
   useEffect(() => {
@@ -48,30 +48,36 @@ export const AuthProvider = ({ children }) => {
       }
     };
     verify();
-  }, []);
+  }, [persist]);
 
-  const login = async (credentials) => {
+  const login = useCallback(async (credentials) => {
     const data = await authAPI.login(credentials);
     persist(data.user, data.token);
     return data;
-  };
+  }, [persist]);
 
-  const register = async (payload) => {
+  const register = useCallback(async (payload) => {
     const data = await authAPI.register(payload);
     persist(data.user, data.token);
     return data;
-  };
+  }, [persist]);
 
-  const loginWithToken = (nextToken, nextUser) => {
+  const loginWithToken = useCallback((nextToken, nextUser) => {
     persist(nextUser, nextToken);
-  };
+  }, [persist]);
 
-  const logout = () => persist(null, null);
+  const logout = useCallback(() => {
+    // Fire-and-forget: local state is cleared immediately whether or not the API responds.
+    try {
+      authAPI.logout().catch(() => {});
+    } catch { /* non-blocking */ }
+    persist(null, null);
+  }, [persist]);
 
-  const updateUser = (updated) => {
+  const updateUser = useCallback((updated) => {
     const next = { ...user, ...updated };
     persist(next, token);
-  };
+  }, [persist, token, user]);
 
   const value = useMemo(
     () => ({
@@ -89,7 +95,7 @@ export const AuthProvider = ({ children }) => {
       logout,
       updateUser,
     }),
-    [user, token, loading]
+    [user, token, loading, login, loginWithToken, logout, register, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
